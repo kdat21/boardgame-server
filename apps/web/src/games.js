@@ -1,0 +1,18 @@
+// Games this site offers. `id` is both the URL path (/<id>) and the id the
+// server knows the game by. Each game's code is downloaded only when opened.
+export const games = [
+  {
+    id: 'co-ty-phu',
+    name: 'Cờ Tỷ Phú',
+    tagline: 'Hành trình xuyên Việt',
+    players: '2–4 người',
+    load: () => import('@games/co-ty-phu-client'),
+  },
+  {
+    id: 'phao-tet',
+    name: 'Pháo Tết',
+    tagline: 'Rút bài, né pháo — ai trụ lại cuối cùng sẽ thắng',
+    players: '2–8 người',
+    load: () => import('@games/phao-tet-client'),
+  },
+];

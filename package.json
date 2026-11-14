@@ -1,0 +1,21 @@
+{
+  "name": "boardgames",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "games/*/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @boardgames/web",
+    "dev:server": "npm run dev -w @boardgames/server",
+    "build": "npm run build -w @boardgames/web",
+    "start": "npm start -w @boardgames/server",
+    "test": "npm test -w @games/phao-tet-engine && npm test -w @boardgames/server"
+  }
+}

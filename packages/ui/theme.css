@@ -1,0 +1,47 @@
+/* Shared design system for every game: colours, fonts and page basics.
+   Imported once by apps/web/src/index.css, after Tailwind. */
+
+@theme {
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  /* Lacquer-red surfaces with gold accents (token names kept from the first theme). */
+  --color-sea-950: #17060a;
+  --color-sea-900: #2a0b10;
+  --color-sea-800: #3d1218;
+  --color-sea-700: #5c1f28;
+  --color-sea-600: #86323d;
+  --color-sea-300: #e3b9ad;
+  --color-parchment: #f3ead6;
+  --color-ink: #2b2418;
+  --color-brass: #f5c842;
+  --color-brass-dark: #b98a2e;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: radial-gradient(ellipse at 50% 30%, #5a1620 0%, #17060a 75%);
+  color: #fbeee6;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+.pop-in {
+  animation: ui-pop-in 180ms ease-out both;
+}
+@keyframes ui-pop-in {
+  from { transform: translateY(8px) scale(0.97); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pop-in { animation: none; }
+}

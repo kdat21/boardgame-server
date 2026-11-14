@@ -1,0 +1,22 @@
+{
+  "name": "@boardgames/server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node test/smoke.js"
+  },
+  "dependencies": {
+    "socket.io": "^4.7.5",
+    "@games/co-ty-phu-engine": "*",
+    "@games/phao-tet-engine": "*"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.7.5"
+  }
+}

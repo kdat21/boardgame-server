@@ -1,0 +1,6 @@
+@import "tailwindcss";
+@import "../../../packages/ui/theme.css";
+
+/* Workspace packages are linked through node_modules, which Tailwind skips, so name them. */
+@source "../../../games";
+@source "../../../packages";

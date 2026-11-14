@@ -1,0 +1,19 @@
+{
+  "name": "@boardgames/ui",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./theme.css": "./theme.css",
+    "./three": "./src/three/index.js"
+  },
+  "dependencies": {
+    "lucide-react": "^0.453.0",
+    "react": "^18.3.1",
+    "zustand": "^4.5.5",
+    "three": "^0.169.0",
+    "@react-three/fiber": "^8.18.0",
+    "@react-three/drei": "^9.122.0"
+  }
+}
