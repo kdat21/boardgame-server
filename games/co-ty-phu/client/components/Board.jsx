@@ -213,23 +213,7 @@ export function EventLog({ log, className = 'h-[14cqw]' }) {
 
 export function TurnBanner({ current, isMine, phase, pending, secondsLeft }) {
   if (!current) return null;
-  const who = isMine ? 'Bạn' : current.name;
-  let hint;
-  let action = null;
-
-  if (phase === 'select_tile' && pending?.type === 'championship') {
-    hint = isMine ? 'Chọn một thành phố của bạn để tổ chức SEA Games — phí nhân đôi.' : `${who} đang chọn nơi tổ chức SEA Games…`;
-    if (isMine) action = { label: 'Bỏ qua', run: actions.skip };
-  } else if (phase === 'select_tile') {
-    hint = isMine
-      ? `Siêu Metro: chọn một ô bất kỳ để đi tới (vé ${money(RULES.tourFee)}).`
-      : `${who} đang chọn điểm đến…`;
-    if (isMine) action = { label: 'Đổ xúc xắc', run: actions.skip };
-  } else if (phase === 'rolling') hint = isMine ? 'Tới lượt bạn — hãy đổ xúc xắc.' : `${who} chuẩn bị đổ xúc xắc…`;
-  else if (phase === 'moving') hint = `${who} đang di chuyển…`;
-  else if (phase === 'action_modal') hint = isMine ? 'Bạn hãy quyết định.' : `${who} đang quyết định…`;
-  else if (phase === 'ended') hint = 'Trò chơi kết thúc.';
-
+  const { hint, action } = turnHint({ current, isMine, phase, pending });
   return (
     <div
       className="flex items-center gap-[1.2cqw] rounded-[0.9cqw] px-[1.4cqw] py-[0.9cqw]"
@@ -255,6 +239,38 @@ export function TurnBanner({ current, isMine, phase, pending, secondsLeft }) {
       )}
     </div>
   );
+}
+
+/** What the turn banner says and the optional button it offers. */
+export function turnHint({ current, isMine, phase, pending }) {
+  const who = isMine ? 'Bạn' : current.name;
+  let hint;
+  let action = null;
+
+  if (phase === 'select_tile' && pending?.type === 'championship') {
+    hint = isMine ? 'Chọn một thành phố của bạn để tổ chức SEA Games — phí nhân đôi.' : `${who} đang chọn nơi tổ chức SEA Games…`;
+    if (isMine) action = { label: 'Bỏ qua', run: actions.skip };
+  } else if (phase === 'select_tile' && (pending?.type === 'blackout' || pending?.type === 'degrade')) {
+    const cut = pending.type === 'blackout';
+    hint = isMine
+      ? cut
+        ? 'Chọn nhà của đối thủ để cắt điện (không chọn được Cao ốc).'
+        : 'Chọn nhà của đối thủ để hạ một cấp (không chọn được Cao ốc).'
+      : cut
+        ? `${who} đang chọn ô để cắt điện…`
+        : `${who} đang chọn ô để làm xuống cấp…`;
+    if (isMine) action = { label: 'Bỏ qua', run: actions.skip };
+  } else if (phase === 'select_tile') {
+    hint = isMine
+      ? `Siêu Metro: chọn một ô bất kỳ để đi tới (vé ${money(RULES.tourFee)}).`
+      : `${who} đang chọn điểm đến…`;
+    if (isMine) action = { label: 'Đổ xúc xắc', run: actions.skip };
+  } else if (phase === 'rolling') hint = isMine ? 'Tới lượt bạn — hãy đổ xúc xắc.' : `${who} chuẩn bị đổ xúc xắc…`;
+  else if (phase === 'moving') hint = `${who} đang di chuyển…`;
+  else if (phase === 'action_modal') hint = isMine ? 'Bạn hãy quyết định.' : `${who} đang quyết định…`;
+  else if (phase === 'ended') hint = 'Trò chơi kết thúc.';
+
+  return { hint, action };
 }
 
 /** Board state and selection logic shared by the 2D and 3D views. */
@@ -292,11 +308,25 @@ export function useBoardState() {
 
   const canSelect = (tile) => {
     if (selecting === 'championship') return tile.type === TILE.CITY && tile.ownerId === myId;
+    // Blackout / downgrade cards: an opponent's house below the top level.
+    if (selecting === 'blackout' || selecting === 'degrade') {
+      return (
+        tile.type === TILE.CITY &&
+        !!tile.ownerId &&
+        tile.ownerId !== myId &&
+        tile.buildingLevel < RULES.maxLevel &&
+        (selecting === 'degrade' ? tile.buildingLevel >= 1 : !(tile.blackout > 0))
+      );
+    }
     if (selecting === 'world_tour') return tile.index !== myPosition && tile.index !== CORNERS.TOUR;
     return false;
   };
   const onSelect = (index) =>
-    selecting === 'championship' ? actions.hostChampionship(index) : actions.worldTour(index);
+    selecting === 'championship'
+      ? actions.hostChampionship(index)
+      : selecting === 'blackout' || selecting === 'degrade'
+        ? actions.secretTarget(index)
+        : actions.worldTour(index);
 
   return {
     tiles, players, myId, currentTurnPlayerId, phase, dice, rollNonce, doublesCount, displayPositions,

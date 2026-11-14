@@ -130,7 +130,7 @@ export class RoomManager {
     if (room.seats.size >= room.maxPlayers) return this.reject(socket, 'room_full', 'Phòng đã đủ người.');
 
     const seat = { playerId: randomUUID().slice(0, 8), name, socket };
-    if (!room.game.addPlayer({ id: seat.playerId, name, color: clean(payload.color, 16) })) {
+    if (!room.game.addPlayer({ id: seat.playerId, name, color: clean(payload.color, 16), variant: clean(payload.variant, 24) })) {
       return this.reject(socket, 'room_full', 'Không thể vào phòng này.');
     }
     room.seats.set(clientId, seat);

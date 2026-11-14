@@ -109,3 +109,10 @@
   .tile-threat { outline: 0.3cqw solid #f87171; }
   .die-cube { transition: none; }
 }
+
+@keyframes total-pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  60% { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.total-pop { animation: total-pop 0.4s ease-out both; }

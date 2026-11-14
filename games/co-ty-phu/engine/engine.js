@@ -12,12 +12,17 @@ import {
   PLAYER_COLORS,
   RULES,
   TILE,
+  buyCost,
   buyoutCost,
+  championshipFactor,
   createTiles,
   money,
   monopolyProgress,
   playerAssets,
+  maxBuyLevel,
+  maxUpgradeLevel,
   rentFor,
+  sellValue,
   upgradeCost,
 } from './boardConfig.js';
 
@@ -35,6 +40,14 @@ const SECRET_CARDS = [
   { id: 'home', title: 'Về lại đất Cảng', text: 'Quay về Cảng Hải Phòng và nhận lương.', effect: 'start', tone: 'good' },
   { id: 'metro', title: 'Vé Siêu Metro', text: 'Tới ga Siêu Metro. Lượt sau bạn được đi bất kỳ đâu.', effect: 'tour', tone: 'good' },
   { id: 'wedding', title: 'Mừng cưới', text: 'Mỗi đối thủ mừng bạn ƒ50.', effect: 'collect', amount: 50, tone: 'good' },
+  { id: 'double_rent', title: 'Phí đường tăng gấp đôi', text: 'Lần tới bạn dừng ở đất người khác, phải trả gấp đôi phí.', effect: 'rent_mod', mult: 2, tone: 'bad' },
+  { id: 'half_rent', title: 'Giảm giá lưu trú', text: 'Lần tới bạn dừng ở đất người khác, chỉ trả một nửa phí.', effect: 'rent_mod', mult: 0.5, tone: 'good' },
+  { id: 'rent_up', title: 'Du lịch bùng nổ', text: 'Phí của mọi ô bạn sở hữu tăng lên 120% (làm tròn chục).', effect: 'rent_scale', scale: 1.2, tone: 'good' },
+  { id: 'rent_down', title: 'Mùa du lịch ế ẩm', text: 'Phí của mọi ô bạn sở hữu giảm còn 85% (làm tròn chục).', effect: 'rent_scale', scale: 0.85, tone: 'bad' },
+  { id: 'host_sea', title: 'Đăng cai SEA Games', text: 'Chọn một ô của bạn để đăng cai SEA Games — phí nhân đôi.', effect: 'host', tone: 'good' },
+  { id: 'goto_sea', title: 'Đi xem SEA Games', text: 'Di chuyển thẳng tới ô đang đăng cai SEA Games.', effect: 'goto_host', tone: 'info' },
+  { id: 'blackout', title: 'Cắt điện', text: 'Chọn một ô của đối thủ để cắt điện: không thu được phí cho tới khi chủ ô qua Cảng Hải Phòng 3 lần. Không chọn được ô Cao ốc.', effect: 'blackout', tone: 'good' },
+  { id: 'degrade', title: 'Xuống cấp', text: 'Chọn một ô của đối thủ để hạ một cấp xây dựng. Không chọn được ô Cao ốc.', effect: 'degrade', tone: 'good' },
 ];
 
 const rollDie = () => 1 + Math.floor(Math.random() * 6);
@@ -102,6 +115,8 @@ export class GameEngine {
       BUY_PROPERTY: this.buy,
       UPGRADE_PROPERTY: this.upgrade,
       BUYOUT_PROPERTY: this.buyout,
+      SELL_PROPERTY: this.sell,
+      SECRET_TARGET: this.secretTarget,
       USE_WORLD_CHAMPIONSHIP: this.championship,
       USE_WORLD_TOUR: this.worldTour,
       ESCAPE_ISLAND: this.escape,
@@ -112,6 +127,11 @@ export class GameEngine {
 
   log(message, tone = 'info') {
     this.deliver('LOG', { message, tone });
+  }
+
+  /** Tell clients cash moved, so they can animate it. `from` / `to` are player ids or 'bank'. */
+  flow(from, to, amount) {
+    if (amount > 0) this.deliver('MONEY', { from, to, amount });
   }
 
   sync() {
@@ -137,7 +157,7 @@ export class GameEngine {
   }
 
   pend(type, player, extra = {}) {
-    const selecting = type === 'championship' || type === 'world_tour';
+    const selecting = ['championship', 'world_tour', 'blackout', 'degrade'].includes(type);
     this.s.gamePhase = selecting ? 'select_tile' : 'action_modal';
     this.s.pendingAction = {
       type,
@@ -152,7 +172,7 @@ export class GameEngine {
 
   // --- lobby ----------------------------------------------------------------
   /** Seat a player before the game starts. Returns the player, or null if the table is closed or full. */
-  addPlayer({ id, name, color, isBot = false }) {
+  addPlayer({ id, name, color, variant, isBot = false }) {
     const { players } = this.s;
     if (this.s.gamePhase !== 'waiting' || players.length >= MAX_PLAYERS || this.player(id)) return null;
     const taken = new Set(players.map((p) => p.color));
@@ -161,6 +181,7 @@ export class GameEngine {
       id,
       name: name || `Người chơi ${players.length + 1}`,
       avatar: null,
+      variant: variant || null, // which figure the player chose; null lets clients pick one for them
       color: color && !taken.has(color) ? color : free,
       cash: RULES.startingCash,
       totalAssets: RULES.startingCash,
@@ -170,6 +191,7 @@ export class GameEngine {
       ownedProperties: [],
       escapeCards: 0,
       bankrupt: false,
+      laps: 0,
       isBot,
       connected: true,
     };
@@ -303,7 +325,11 @@ export class GameEngine {
     const from = p.position;
     const path = Array.from({ length: steps }, (_, i) => (from + i + 1) % BOARD_SIZE);
     const to = path[path.length - 1];
-    if (from + steps >= BOARD_SIZE) this.paySalary(p);
+    if (from + steps >= BOARD_SIZE) {
+      p.laps = (p.laps || 0) + 1;
+      this.paySalary(p);
+      this.restorePower(p);
+    }
     p.position = to;
     this.deliver('PLAYER_MOVED', { playerId: p.id, from, to, path });
     this.sync();
@@ -318,6 +344,7 @@ export class GameEngine {
 
   paySalary(p) {
     p.cash += RULES.salary;
+    this.flow('bank', p.id, RULES.salary);
     this.log(`${p.name} qua Cảng Hải Phòng và nhận ${money(RULES.salary)}.`, 'good');
   }
 
@@ -350,14 +377,20 @@ export class GameEngine {
         return this.finish();
 
       case TILE.TAX: {
-        const amount = Math.round(p.cash * RULES.taxRate);
-        p.cash -= amount;
-        this.deliver('PAY_TAX', { playerId: p.id, amount });
+        // The fine is a share of everything the player owns, cash and property alike.
+        const amount = Math.round(playerAssets(p, this.s.tiles) * RULES.taxRate);
+        const sellableValue = this.sellable(p).reduce((sum, x) => sum + sellValue(x), 0);
+        if (p.cash < amount && p.cash + sellableValue >= amount) {
+          this.log(`${p.name} phải nộp ${money(amount)} tại ${t.name} nhưng không đủ tiền mặt — phải bán bớt tài sản.`, 'bad');
+          return this.pend('sell', p, { debt: amount, creditorId: 'bank', tileIndex: t.index });
+        }
+        this.payTax(p, amount);
         return this.finish();
       }
 
       case TILE.SECRET: {
-        const card = SECRET_CARDS[Math.floor(Math.random() * SECRET_CARDS.length)];
+        const usable = SECRET_CARDS.filter((c) => this.cardUsable(c, p));
+        const card = usable[Math.floor(Math.random() * usable.length)];
         this.deliver('DRAW_SECRET', { playerId: p.id, card });
         return this.pend('secret', p, { card });
       }
@@ -373,7 +406,8 @@ export class GameEngine {
 
   landOnProperty(p, t) {
     if (!t.ownerId) {
-      if (p.cash >= t.price) return this.pend('buy', p);
+      // Cities can be bought at level 0-2 on the first trip round the board, 0-3 afterwards.
+      if (p.cash >= t.price) return this.pend('buy', p, { maxLevel: t.type === TILE.CITY ? maxBuyLevel(p.laps) : 0 });
       this.log(`${p.name} không đủ tiền mua ${t.name}.`);
       return this.finish();
     }
@@ -383,23 +417,96 @@ export class GameEngine {
         t.type === TILE.CITY &&
         t.buildingLevel < RULES.maxLevel &&
         p.cash >= upgradeCost(t, t.buildingLevel, t.buildingLevel + 1);
-      return canBuild ? this.pend('upgrade', p) : this.finish();
+      return canBuild ? this.pend('upgrade', p, { maxLevel: maxUpgradeLevel(t.buildingLevel) }) : this.finish();
     }
 
     const owner = this.player(t.ownerId);
-    const rent = rentFor(t, this.s.tiles);
-    const paid = Math.min(rent, p.cash);
-    p.cash -= paid;
-    owner.cash += paid;
-    this.log(`${p.name} trả ${money(paid)} phí cho ${owner.name} tại ${t.name}.`, 'bad');
-    if (paid < rent) {
-      this.bankrupt(p);
-      return this.finish();
+    let rent = rentFor(t, this.s.tiles);
+    if (p.rentMod && rent > 0) {
+      // A card changed what this player pays the next time they owe rent.
+      rent = Math.round(rent * p.rentMod.mult);
+      this.log(`${p.name} ${p.rentMod.mult > 1 ? 'phải trả gấp đôi' : 'chỉ trả một nửa'} phí lần này.`, p.rentMod.mult > 1 ? 'bad' : 'good');
+      p.rentMod = null;
     }
+    // Short of cash but able to cover the rent by selling land to the bank: let them choose what to sell.
+    if (p.cash < rent && p.cash + this.sellable(p).reduce((sum, x) => sum + sellValue(x), 0) >= rent) {
+      this.log(`${p.name} không đủ ${money(rent)} trả phí cho ${owner.name} — phải bán bớt tài sản.`, 'bad');
+      return this.pend('sell', p, { debt: rent, creditorId: owner.id, tileIndex: t.index });
+    }
+    this.payRent(p, owner, t, rent);
+    if (p.bankrupt) return this.finish();
 
     const canBuyout =
       t.type === TILE.CITY && t.buildingLevel < RULES.maxLevel && p.cash >= buyoutCost(t);
-    return canBuyout ? this.pend('buyout', p, { rentPaid: paid }) : this.finish();
+    return canBuyout ? this.pend('buyout', p, { rentPaid: rent }) : this.finish();
+  }
+
+  /** Can this card do something for the player right now? Cards with no possible effect are never drawn. */
+  cardUsable(card, p) {
+    switch (card.effect) {
+      case 'rent_scale':
+        return this.s.tiles.some((t) => t.ownerId === p.id);
+      case 'host':
+        return this.s.tiles.some((t) => t.type === TILE.CITY && t.ownerId === p.id);
+      case 'goto_host':
+        return this.s.tiles.some((t) => championshipFactor(t) > 1 && t.index !== p.position);
+      case 'blackout':
+      case 'degrade':
+        return this.targets(p, card.effect).length > 0;
+      default:
+        return true;
+    }
+  }
+
+  /** Opponents' houses a blackout / downgrade card may hit. The top level is untouchable. */
+  targets(p, kind) {
+    return this.s.tiles.filter(
+      (t) =>
+        t.type === TILE.CITY &&
+        t.ownerId &&
+        t.ownerId !== p.id &&
+        !this.player(t.ownerId)?.bankrupt &&
+        t.buildingLevel < RULES.maxLevel &&
+        (kind === 'degrade' ? t.buildingLevel >= 1 : !(t.blackout > 0)),
+    );
+  }
+
+  /** Each pass of the start tile brings the owner's blacked-out tiles one step closer to power. */
+  restorePower(p) {
+    this.s.tiles
+      .filter((t) => t.ownerId === p.id && t.blackout > 0)
+      .forEach((t) => {
+        t.blackout -= 1;
+        this.log(t.blackout > 0 ? `${t.name} còn ${t.blackout} lần qua Cảng nữa là có điện lại.` : `${t.name} đã có điện trở lại.`, 'good');
+      });
+  }
+
+  /** Everything a player could sell to the bank. */
+  sellable(p) {
+    return this.s.tiles.filter((x) => x.ownerId === p.id);
+  }
+
+  /** The Ông can fine, as far as cash goes; whoever cannot cover it goes bankrupt. */
+  payTax(p, amount) {
+    const paid = Math.min(amount, p.cash);
+    p.cash -= paid;
+    this.flow(p.id, 'bank', paid);
+    this.deliver('PAY_TAX', { playerId: p.id, amount: paid });
+    if (paid < amount) this.bankrupt(p);
+  }
+
+  /** Pay what is owed, as far as cash goes; whoever cannot cover it goes bankrupt. */
+  payRent(p, owner, t, rent) {
+    if (rent <= 0) {
+      if (t.blackout > 0) this.log(`${t.name} đang mất điện — ${p.name} không phải trả phí.`, 'good');
+      return;
+    }
+    const paid = Math.min(rent, p.cash);
+    p.cash -= paid;
+    owner.cash += paid;
+    this.flow(p.id, owner.id, paid);
+    this.log(`${p.name} trả ${money(paid)} phí cho ${owner.name} tại ${t.name}.`, 'bad');
+    if (paid < rent) this.bankrupt(p);
   }
 
   bankrupt(p) {
@@ -409,20 +516,25 @@ export class GameEngine {
     p.lostIslandTurns = 0;
     this.again = false;
     this.s.tiles.forEach((t) => {
-      if (t.ownerId === p.id) Object.assign(t, { ownerId: null, buildingLevel: 0, championshipMultiplier: 1 });
+      if (t.ownerId === p.id) Object.assign(t, { ownerId: null, buildingLevel: 0, championshipMultiplier: 1, rentScale: 1, blackout: 0 });
     });
     this.deliver('BANKRUPT', { playerId: p.id });
   }
 
   // --- player actions -------------------------------------------------------
-  buy(playerId) {
+  buy(playerId, { level = 0 } = {}) {
     if (!this.isPending(playerId, 'buy')) return;
     const p = this.player(playerId);
     const t = this.s.tiles[p.position];
-    if (p.cash < t.price) return;
-    p.cash -= t.price;
+    const cap = this.s.pendingAction.maxLevel ?? 0;
+    const target = t.type === TILE.CITY ? Math.max(0, Math.min(Number(level) || 0, cap)) : 0;
+    const cost = buyCost(t, target);
+    if (p.cash < cost) return;
+    p.cash -= cost;
+    this.flow(p.id, 'bank', cost);
     t.ownerId = p.id;
-    this.deliver('BUY_PROPERTY', { playerId, tileIndex: t.index, price: t.price });
+    t.buildingLevel = target;
+    this.deliver('BUY_PROPERTY', { playerId, tileIndex: t.index, price: cost, buildingLevel: target });
     this.finish();
   }
 
@@ -432,8 +544,10 @@ export class GameEngine {
     const t = this.s.tiles[p.position];
     const target = level ?? t.buildingLevel + 1;
     const cost = upgradeCost(t, t.buildingLevel, target);
-    if (target <= t.buildingLevel || target > RULES.maxLevel || p.cash < cost) return;
+    const cap = this.s.pendingAction.maxLevel ?? maxUpgradeLevel(t.buildingLevel);
+    if (target <= t.buildingLevel || target > cap || target > RULES.maxLevel || p.cash < cost) return;
     p.cash -= cost;
+    this.flow(p.id, 'bank', cost);
     t.buildingLevel = target;
     this.deliver('UPGRADE_PROPERTY', { playerId, tileIndex: t.index, buildingLevel: target, cost });
     this.finish();
@@ -448,9 +562,64 @@ export class GameEngine {
     const previous = this.player(t.ownerId);
     p.cash -= cost;
     previous.cash += cost;
+    this.flow(p.id, previous.id, cost);
     t.ownerId = p.id;
+    Object.assign(t, { rentScale: 1, blackout: 0 }); // a new owner starts clean
     this.deliver('BUYOUT_PROPERTY', { playerId, tileIndex: t.index, fromPlayerId: previous.id, cost });
     this.finish();
+  }
+
+  /** The tile picked for a blackout or downgrade card. */
+  secretTarget(playerId, { tileIndex } = {}) {
+    const pa = this.s.pendingAction;
+    if (!pa || pa.playerId !== playerId || !['blackout', 'degrade'].includes(pa.type)) return;
+    const p = this.player(playerId);
+    const t = this.s.tiles[tileIndex];
+    if (!t || !this.targets(p, pa.type).includes(t)) return;
+    const owner = this.player(t.ownerId);
+    if (pa.type === 'blackout') {
+      t.blackout = 3;
+      this.log(`${p.name} cắt điện ${t.name} của ${owner.name} — chỉ có lại điện sau khi ${owner.name} qua Cảng Hải Phòng 3 lần.`, 'good');
+    } else {
+      t.buildingLevel -= 1;
+      this.log(`${p.name} làm ${t.name} của ${owner.name} xuống cấp còn ${LABELS.levels[t.buildingLevel]}.`, 'good');
+    }
+    this.finish();
+  }
+
+  /** Sell one property to the bank while covering a debt. The top level only ever leaves this way. */
+  sell(playerId, { tileIndex } = {}) {
+    if (!this.isPending(playerId, 'sell')) return;
+    const p = this.player(playerId);
+    const t = this.s.tiles[tileIndex];
+    if (!t || t.ownerId !== p.id) return;
+    const value = sellValue(t);
+    p.cash += value;
+    this.flow('bank', p.id, value);
+    Object.assign(t, { ownerId: null, buildingLevel: 0, championshipMultiplier: 1, rentScale: 1, blackout: 0 });
+    this.deliver('SELL_PROPERTY', { playerId, tileIndex: t.index, value });
+    this.log(`${p.name} bán ${t.name} cho ngân hàng được ${money(value)}.`, 'bad');
+
+    const { debt, creditorId, tileIndex: rentTile } = this.s.pendingAction;
+    if (p.cash >= debt) {
+      this.s.pendingAction = null;
+      if (creditorId === 'bank') this.payTax(p, debt);
+      else this.payRent(p, this.player(creditorId), this.s.tiles[rentTile], debt);
+      return this.finish();
+    }
+    this.pend('sell', p, { debt, creditorId, tileIndex: rentTile });
+  }
+
+  /** Sell cheapest first, the top level last, until the debt is covered. */
+  liquidate(p) {
+    const order = this.sellable(p).sort(
+      (a, b) =>
+        (a.buildingLevel >= RULES.maxLevel) - (b.buildingLevel >= RULES.maxLevel) || sellValue(a) - sellValue(b),
+    );
+    for (const t of order) {
+      if (!this.isPending(p.id, 'sell')) break;
+      this.sell(p.id, { tileIndex: t.index });
+    }
   }
 
   championship(playerId, { tileIndex }) {
@@ -469,6 +638,7 @@ export class GameEngine {
     if (!this.s.tiles[tileIndex] || tileIndex === p.position) return;
     const fee = Math.min(RULES.tourFee, p.cash);
     p.cash -= fee;
+    this.flow(p.id, 'bank', fee);
     p.worldTourActive = false;
     this.deliver('USE_WORLD_TOUR', { playerId, tileIndex, fee });
     this.teleport(p, tileIndex);
@@ -484,6 +654,7 @@ export class GameEngine {
     if (method === 'pay') {
       if (p.cash < RULES.bail) return;
       p.cash -= RULES.bail;
+      this.flow(p.id, 'bank', RULES.bail);
     } else if (method === 'card') {
       if (p.escapeCards < 1) return;
       p.escapeCards -= 1;
@@ -507,6 +678,12 @@ export class GameEngine {
         return this.roll(playerId);
       case 'secret':
         return this.applyCard(p, pa.card);
+      case 'sell':
+        return this.liquidate(p);
+      case 'blackout':
+      case 'degrade':
+        this.log(`${p.name} bỏ qua lá bài.`);
+        return this.finish();
       case 'world_tour':
         p.worldTourActive = false;
         this.s.pendingAction = null;
@@ -525,7 +702,13 @@ export class GameEngine {
         p.escapeCards += 1;
         break;
       case 'cash':
-        p.cash = Math.max(0, p.cash + card.amount);
+        {
+          const before = p.cash;
+          p.cash = Math.max(0, p.cash + card.amount);
+          const diff = p.cash - before;
+          if (diff >= 0) this.flow('bank', p.id, diff);
+          else this.flow(p.id, 'bank', -diff);
+        }
         break;
       case 'collect':
         this.s.players
@@ -534,6 +717,7 @@ export class GameEngine {
             const paid = Math.min(card.amount, o.cash);
             o.cash -= paid;
             p.cash += paid;
+            this.flow(o.id, p.id, paid);
           });
         break;
       case 'island':
@@ -548,6 +732,31 @@ export class GameEngine {
         p.worldTourActive = true;
         this.again = false;
         break;
+      case 'rent_mod':
+        p.rentMod = { mult: card.mult };
+        this.log(`${p.name}: lần tới ${card.mult > 1 ? 'trả gấp đôi' : 'chỉ trả một nửa'} phí khi dừng ở đất người khác.`, card.tone);
+        break;
+      case 'rent_scale': {
+        const mine = this.s.tiles.filter((t) => t.ownerId === p.id);
+        mine.forEach((t) => (t.rentScale = (t.rentScale ?? 1) * card.scale));
+        this.log(`${p.name}: phí của ${mine.length} ô đổi thành ${Math.round(card.scale * 100)}%.`, card.tone);
+        break;
+      }
+      case 'host':
+        return this.pend('championship', p);
+      case 'goto_host': {
+        const target = this.s.tiles.find((t) => championshipFactor(t) > 1);
+        if (!target) break;
+        this.log(`${p.name} đi thẳng tới ${target.name} xem SEA Games.`);
+        this.teleport(p, target.index);
+        this.s.pendingAction = null;
+        this.s.gamePhase = 'moving';
+        this.sync();
+        return this.after(600, () => this.land(p));
+      }
+      case 'blackout':
+      case 'degrade':
+        return this.pend(card.effect, p);
       default:
     }
     this.finish();
@@ -597,18 +806,29 @@ export class GameEngine {
         if (p.cash > RULES.bail * 4) return this.act(p.id, 'ESCAPE_ISLAND', { method: 'pay' });
         return this.act(p.id, 'ESCAPE_ISLAND', { method: 'roll' });
 
-      case 'buy':
-        return this.act(p.id, p.cash - t.price >= 100 ? 'BUY_PROPERTY' : 'SKIP_ACTION', { tileIndex: t.index });
+      case 'buy': {
+        let level = 0;
+        while (level < (pa.maxLevel ?? 0) && p.cash - buyCost(t, level + 1) >= 250) level++;
+        if (p.cash - buyCost(t, level) < 100) return this.act(p.id, 'SKIP_ACTION');
+        return this.act(p.id, 'BUY_PROPERTY', { tileIndex: t.index, level });
+      }
 
       case 'upgrade': {
         let level = t.buildingLevel;
-        while (level < RULES.maxLevel && p.cash - upgradeCost(t, t.buildingLevel, level + 1) >= 150) level++;
+        while (level < (pa.maxLevel ?? RULES.maxLevel) && p.cash - upgradeCost(t, t.buildingLevel, level + 1) >= 150) level++;
         if (level === t.buildingLevel) return this.act(p.id, 'SKIP_ACTION');
         return this.act(p.id, 'UPGRADE_PROPERTY', { tileIndex: t.index, level });
       }
 
       case 'buyout':
         return this.act(p.id, p.cash >= buyoutCost(t) * 1.5 ? 'BUYOUT_PROPERTY' : 'SKIP_ACTION', { tileIndex: t.index });
+
+      case 'blackout':
+      case 'degrade': {
+        const options = this.targets(p, pa.type).sort((a, b) => rentFor(b, tiles) - rentFor(a, tiles));
+        if (!options.length) return this.act(p.id, 'SKIP_ACTION');
+        return this.act(p.id, 'SECRET_TARGET', { tileIndex: options[0].index });
+      }
 
       case 'championship': {
         const best = tiles

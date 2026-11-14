@@ -15,7 +15,8 @@
 //   START_GAME                              START_GAME { state }
 //   ROLL_DICE                               ROLL_DICE { playerId, dice, doubles }
 //                                           PLAYER_MOVED { playerId, from, to, path?, teleport?, dice? }
-//   BUY_PROPERTY { tileIndex }              BUY_PROPERTY { playerId, tileIndex, cash? }
+//   BUY_PROPERTY { tileIndex, level }       BUY_PROPERTY { playerId, tileIndex, buildingLevel, price, cash? }
+//   SELL_PROPERTY { tileIndex }             SELL_PROPERTY { playerId, tileIndex, value }   (only while paying a debt)
 //   UPGRADE_PROPERTY { tileIndex, level }   UPGRADE_PROPERTY { playerId, tileIndex, buildingLevel, cash? }
 //   BUYOUT_PROPERTY { tileIndex }           BUYOUT_PROPERTY { playerId, tileIndex, fromPlayerId, cost }
 //   USE_WORLD_CHAMPIONSHIP { tileIndex }    USE_WORLD_CHAMPIONSHIP { playerId, tileIndex, multiplier }
@@ -23,6 +24,7 @@
 //   ESCAPE_ISLAND { method: roll|pay|card } ESCAPE_ISLAND { playerId, method, success, turnsLeft? }
 //                                           DRAW_SECRET { playerId, card: { title, text, tone } }
 //                                           PAY_TAX { playerId, amount }
+//                                           MONEY { from, to, amount }   (player ids or 'bank'; drives the coin animation)
 //                                           BANKRUPT { playerId }
 //                                           GAME_OVER { winnerId, reason }
 //
@@ -48,8 +50,11 @@ export const EVENTS = {
   BUY_PROPERTY: 'BUY_PROPERTY',
   UPGRADE_PROPERTY: 'UPGRADE_PROPERTY',
   BUYOUT_PROPERTY: 'BUYOUT_PROPERTY',
+  SELL_PROPERTY: 'SELL_PROPERTY',
+  SECRET_TARGET: 'SECRET_TARGET',
   DRAW_SECRET: 'DRAW_SECRET',
   PAY_TAX: 'PAY_TAX',
+  MONEY: 'MONEY',
   USE_WORLD_CHAMPIONSHIP: 'USE_WORLD_CHAMPIONSHIP',
   USE_WORLD_TOUR: 'USE_WORLD_TOUR',
   ESCAPE_ISLAND: 'ESCAPE_ISLAND',
@@ -73,6 +78,8 @@ const syncCash = (p) => {
 };
 
 const handlers = {
+  [EVENTS.MONEY]: (p) => store().addFlight({ from: p.from, to: p.to, amount: p.amount }),
+
   [EVENTS.START_GAME]: () => store().pushLog('Trò chơi bắt đầu — xuất phát từ Cảng Hải Phòng!', 'good'),
 
   [EVENTS.ROLL_DICE]: (p) => {
@@ -80,7 +87,9 @@ const handlers = {
     lastRollAt = Date.now();
     store().showRoll(p.dice);
     if (p.doublesCount != null) store().applySnapshot({ doublesCount: p.doublesCount });
-    store().pushLog(`${nameOf(p.playerId)} đổ được ${p.dice[0]} + ${p.dice[1]}${p.dice[0] === p.dice[1] ? ' — đôi!' : ''}`);
+    const text = `${nameOf(p.playerId)} đổ được ${p.dice[0]} + ${p.dice[1]}${p.dice[0] === p.dice[1] ? ' — đôi!' : ''}`;
+    // Hold the result back until the dice have landed.
+    setTimeout(() => store().pushLog(text), Math.round(ANIM.diceMs * 0.85));
   },
 
   [EVENTS.PLAYER_MOVED]: (p) => {
@@ -110,6 +119,12 @@ const handlers = {
     store().patchTile(t.index, { buildingLevel: level });
     syncCash(p);
     store().pushLog(`${nameOf(p.playerId)} xây dựng tại ${t.name}: ${LABELS.levels[level]}.`, 'good');
+  },
+
+  [EVENTS.SELL_PROPERTY]: (p) => {
+    const t = tileOf(p);
+    if (!t) return;
+    store().patchTile(t.index, { ownerId: null, buildingLevel: 0, championshipMultiplier: 1 });
   },
 
   [EVENTS.BUYOUT_PROPERTY]: (p) => {
@@ -204,7 +219,9 @@ export const actions = {
   leave: session.leave,
   startGame: () => send(EVENTS.START_GAME),
   rollDice: () => send(EVENTS.ROLL_DICE),
-  buy: (tileIndex) => send(EVENTS.BUY_PROPERTY, { tileIndex }),
+  buy: (tileIndex, level = 0) => send(EVENTS.BUY_PROPERTY, { tileIndex, level }),
+  secretTarget: (tileIndex) => send(EVENTS.SECRET_TARGET, { tileIndex }),
+  sell: (tileIndex) => send(EVENTS.SELL_PROPERTY, { tileIndex }),
   upgrade: (tileIndex, level) => send(EVENTS.UPGRADE_PROPERTY, { tileIndex, level }),
   buyout: (tileIndex) => send(EVENTS.BUYOUT_PROPERTY, { tileIndex }),
   hostChampionship: (tileIndex) => send(EVENTS.USE_WORLD_CHAMPIONSHIP, { tileIndex }),

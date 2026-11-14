@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Coins, Dices, Home, Hotel, Hourglass, Sparkles, Swords, Timer, Trophy, Zap } from 'lucide-react';
+import { Building2, Coins, Dices, Flag, Home, Hourglass, Sparkles, Swords, Timer, Trophy, Zap } from 'lucide-react';
 import {
   GROUPS,
   LABELS,
   RULES,
   TILE,
   WIN_REASONS,
+  buyCost,
   buyoutCost,
+  maxUpgradeLevel,
   money,
   playerAssets,
   rentFor,
+  sellValue,
   upgradeCost,
 } from '@games/co-ty-phu-engine';
 import { useSession } from '@boardgames/client-core';
@@ -48,22 +51,73 @@ function Row({ label, value, strong }) {
   );
 }
 
+/** One selectable level in the buy / upgrade lists. */
+function LevelRow({ level, tile, tiles, cost, state, onPick }) {
+  // state: built | selected | open | locked | poor
+  const base = 'flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left text-sm transition';
+  const style = {
+    built: 'border-emerald-800 bg-emerald-950/50 text-emerald-300',
+    selected: 'border-brass bg-brass/15',
+    open: 'border-sea-700 hover:border-sea-600',
+    locked: 'border-sea-800 opacity-30',
+    poor: 'border-sea-700 opacity-40',
+  }[state];
+  return (
+    <button disabled={state === 'built' || state === 'locked' || state === 'poor'} onClick={onPick} className={`${base} ${style}`}>
+      <span className="flex w-10 items-center">
+        {level === 0 ? <Flag size={16} /> : level === 4 ? <Building2 size={20} className="text-yellow-300" /> : <Home size={12 + level * 3} />}
+      </span>
+      <span className="flex-1 font-semibold">{LABELS.levels[level]}</span>
+      <span className="text-xs text-sea-300">phí {money(rentFor({ ...tile, ownerId: tile.ownerId ?? 'me', buildingLevel: level }, tiles))}</span>
+      <span className="w-16 text-right font-bold tabular-nums">
+        {state === 'built' ? 'Đã xây' : state === 'locked' ? '—' : money(cost)}
+      </span>
+    </button>
+  );
+}
+
 function BuyModal({ pending, tile, me, tiles }) {
-  const afford = me.cash >= tile.price;
-  const duesIfOwned = rentFor({ ...tile, ownerId: me.id }, tiles.map((t) => (t.index === tile.index ? { ...t, ownerId: me.id } : t)));
+  const isCity = tile.type === TILE.CITY;
+  const cap = isCity ? pending.maxLevel ?? RULES.buyMaxLevel : 0;
+  const [level, setLevel] = useState(0);
+  useEffect(() => setLevel(0), [tile.index]);
+  const cost = buyCost(tile, level);
+  const owned = (l) => tiles.map((t) => (t.index === tile.index ? { ...t, ownerId: me.id, buildingLevel: l } : t));
+
   return (
     <Shell title="Đất chưa có chủ — mua không?" icon={Coins} deadline={pending.deadline} onExpire={actions.skip}>
       <TileCard tile={tile} />
-      <Row label="Giá mua" value={money(tile.price)} strong />
-      <Row label="Phí bạn sẽ thu" value={money(duesIfOwned)} />
-      <Row label="Tiền mặt còn lại" value={money(me.cash - tile.price)} />
-      {tile.type === TILE.BEACH && (
-        <p className="mt-2 text-xs text-sea-300">Bãi biển không xây nhà được — phí nhân đôi theo mỗi bãi biển bạn sở hữu.</p>
+      {isCity ? (
+        <>
+          <p className="mb-2 text-xs text-sea-300">
+            Mua đất rồi xây ngay tới cấp bạn chọn.
+            {cap < RULES.buyMaxLevel && ` Vòng đầu tiên chỉ được mua tới ${LABELS.levels[cap]}.`}
+          </p>
+          <div className="space-y-1.5">
+            {[0, 1, 2, 3].map((l) => (
+              <LevelRow
+                key={l}
+                level={l}
+                tile={{ ...tile, ownerId: me.id }}
+                tiles={owned(l)}
+                cost={buyCost(tile, l)}
+                state={l > cap ? 'locked' : me.cash < buyCost(tile, l) ? 'poor' : l === level ? 'selected' : 'open'}
+                onPick={() => setLevel(l)}
+              />
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
+          <Row label="Giá mua" value={money(tile.price)} strong />
+          <p className="mt-2 text-xs text-sea-300">Bãi biển không xây nhà được — phí nhân đôi theo mỗi bãi biển bạn sở hữu.</p>
+        </>
       )}
+      <Row label="Tiền mặt còn lại" value={money(me.cash - cost)} />
       <div className="mt-4 flex gap-3">
         <button className={btn.ghost} onClick={actions.skip}>Bỏ qua</button>
-        <button className={btn.primary} disabled={!afford} onClick={() => actions.buy(tile.index)}>
-          Mua với giá {money(tile.price)}
+        <button className={btn.primary} disabled={me.cash < cost} onClick={() => actions.buy(tile.index, level)}>
+          Mua với giá {money(cost)}
         </button>
       </div>
     </Shell>
@@ -72,6 +126,7 @@ function BuyModal({ pending, tile, me, tiles }) {
 
 function UpgradeModal({ pending, tile, me, tiles }) {
   const current = tile.buildingLevel;
+  const cap = pending.maxLevel ?? maxUpgradeLevel(current);
   const [target, setTarget] = useState(current + 1);
   useEffect(() => setTarget(current + 1), [tile.index, current]);
   const cost = upgradeCost(tile, current, target);
@@ -83,37 +138,70 @@ function UpgradeModal({ pending, tile, me, tiles }) {
         {[1, 2, 3, 4].map((level) => {
           const built = level <= current;
           const levelCost = upgradeCost(tile, current, level);
-          const affordable = me.cash >= levelCost;
-          const selected = !built && level <= target;
+          const state = built
+            ? 'built'
+            : level > cap
+              ? 'locked'
+              : me.cash < levelCost
+                ? 'poor'
+                : level <= target
+                  ? 'selected'
+                  : 'open';
           return (
-            <button
+            <LevelRow
               key={level}
-              disabled={built || !affordable}
-              onClick={() => setTarget(level)}
-              className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left text-sm transition
-                ${built ? 'border-emerald-800 bg-emerald-950/50 text-emerald-300' : ''}
-                ${selected ? 'border-brass bg-brass/15' : ''}
-                ${!built && !selected ? 'border-sea-700 hover:border-sea-600' : ''}
-                ${!built && !affordable ? 'opacity-40' : ''}`}
-            >
-              <span className="flex w-14 gap-0.5">
-                {level === 4 ? <Hotel size={16} className="text-yellow-300" /> : Array.from({ length: level }, (_, i) => <Home key={i} size={14} />)}
-              </span>
-              <span className="flex-1 font-semibold">{LABELS.levels[level]}</span>
-              <span className="text-xs text-sea-300">phí {money(rentFor({ ...tile, buildingLevel: level }, tiles))}</span>
-              <span className="w-16 text-right font-bold tabular-nums">{built ? 'Đã xây' : money(levelCost)}</span>
-            </button>
+              level={level}
+              tile={tile}
+              tiles={tiles}
+              cost={levelCost}
+              state={state}
+              onPick={() => setTarget(level)}
+            />
           );
         })}
       </div>
       <p className="mt-2 text-xs text-sea-300">
-        Phải xây theo thứ tự. Ô đã có {LABELS.resort} thì không ai mua lại được.
+        {current < RULES.buyMaxLevel ? `Mỗi lần chỉ xây tối đa tới ${LABELS.levels[RULES.buyMaxLevel]}; ` : ''}
+        {LABELS.levels[RULES.maxLevel]} chỉ xây được từ {LABELS.levels[RULES.buyMaxLevel]}. Ô đã lên {LABELS.levels[RULES.maxLevel]} thì
+        không ai mua lại hay phá được — chỉ chủ đất tự bán cho ngân hàng.
       </p>
       <div className="mt-4 flex gap-3">
         <button className={btn.ghost} onClick={actions.skip}>Để sau</button>
-        <button className={btn.primary} disabled={me.cash < cost} onClick={() => actions.upgrade(tile.index, target)}>
+        <button className={btn.primary} disabled={me.cash < cost || target > cap} onClick={() => actions.upgrade(tile.index, target)}>
           Xây với giá {money(cost)}
         </button>
+      </div>
+    </Shell>
+  );
+}
+
+/** Not enough cash for the rent: sell land to the bank until the debt is covered. */
+function SellModal({ pending, me, tiles }) {
+  const debt = pending.debt ?? 0;
+  const short = Math.max(0, debt - me.cash);
+  const mine = tiles
+    .filter((t) => t.ownerId === me.id)
+    .sort((a, b) => sellValue(a) - sellValue(b));
+  return (
+    <Shell title="Không đủ tiền trả phí — bán tài sản" icon={Coins} deadline={pending.deadline} onExpire={actions.skip}>
+      <Row label="Phí phải trả" value={money(debt)} strong />
+      <Row label="Tiền mặt" value={money(me.cash)} />
+      <Row label="Còn thiếu" value={money(short)} />
+      <p className="my-2 text-xs text-sea-300">
+        Ngân hàng mua lại với {Math.round(RULES.sellRate * 100)}% giá trị. Hết giờ thì bán từ ô rẻ nhất, ô {LABELS.levels[RULES.maxLevel]} bán sau cùng.
+      </p>
+      <div className="max-h-64 space-y-1.5 overflow-y-auto">
+        {mine.map((t) => (
+          <button
+            key={t.index}
+            onClick={() => actions.sell(t.index)}
+            className="flex w-full items-center gap-3 rounded-lg border border-sea-700 px-3 py-2 text-left text-sm hover:border-brass"
+          >
+            <span className="flex-1 font-semibold">{t.name}</span>
+            <span className="text-xs text-sea-300">{t.type === TILE.CITY ? LABELS.levels[t.buildingLevel] : LABELS.beach}</span>
+            <span className="w-20 text-right font-bold tabular-nums text-brass">+{money(sellValue(t))}</span>
+          </button>
+        ))}
       </div>
     </Shell>
   );
@@ -217,6 +305,8 @@ export default function ActionModals() {
       return <UpgradeModal {...props} />;
     case 'buyout':
       return <BuyoutModal {...props} owner={players.find((p) => p.id === tile.ownerId)} />;
+    case 'sell':
+      return <SellModal {...props} />;
     case 'island':
       return <IslandModal pending={pending} me={me} />;
     default:

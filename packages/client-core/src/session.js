@@ -6,7 +6,7 @@
 //   startLocal() → an in-browser server (practice mode), same events, no network
 //
 // Handled here, for every game:
-//   JOIN_ROOM { roomId, name, color, clientId, game }  sent on connect and on every reconnect
+//   JOIN_ROOM { roomId, name, color, variant?, clientId, game }  sent on connect and on every reconnect
 //   JOIN_ROOM { playerId, roomId, state }              the server's reply: we are seated
 //   ERROR { message, fatal? }                          a refusal before being seated ends the attempt
 //   LEAVE_ROOM                                         sent when leaving deliberately
@@ -96,17 +96,17 @@ export const session = {
   },
 
   /** Join (or create) `roomId` on a real server. `game` is the id registered on the server. */
-  connect({ url, roomId, name, color, game: gameId }) {
+  connect({ url, roomId, name, color, variant, game: gameId }) {
     const target = url.trim();
     const make = /^wss?:\/\//i.test(target)
       ? () => webSocketTransport(target, onEvent, onStatus)
       : () => socketIoTransport(target, onEvent, onStatus);
-    open('online', make, { roomId, name, color, game: gameId, clientId: clientId() });
+    open('online', make, { roomId, name, color, variant, game: gameId, clientId: clientId() });
   },
 
   /** Play against an in-browser server. Extra fields are passed to it in JOIN_ROOM. */
-  startLocal({ createServer, name, color, ...options }) {
-    open('practice', () => localTransport(createServer, onEvent, onStatus), { roomId: 'practice', name, color, ...options });
+  startLocal({ createServer, name, color, variant, ...options }) {
+    open('practice', () => localTransport(createServer, onEvent, onStatus), { roomId: 'practice', name, color, variant, ...options });
   },
 
   leave,

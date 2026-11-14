@@ -11,6 +11,7 @@ import {
 } from '@games/co-ty-phu-engine';
 
 let logSeq = 0;
+let flightSeq = 0;
 const moveTimers = {};
 
 const initialGame = () => ({
@@ -53,9 +54,15 @@ function normalizePlayers(raw, previous) {
 export const useGameStore = create((set, get) => ({
   // UI-only state, never touched by the server.
   hoveredTile: null,
+  selectedTile: null, // the tile last clicked; keeps its landmark highlighted in the diorama
+  flights: [], // money in transit: { id, from, to, amount }
   ...initialGame(),
 
+  addFlight: (flight) => set((s) => ({ flights: [...s.flights, { id: ++flightSeq, ...flight }] })),
+  removeFlight: (id) => set((s) => ({ flights: s.flights.filter((f) => f.id !== id) })),
+
   setHoveredTile: (hoveredTile) => set({ hoveredTile }),
+  setSelectedTile: (selectedTile) => set((s) => ({ selectedTile: s.selectedTile === selectedTile ? null : selectedTile })),
 
   /** Merge a full or partial server snapshot into local state. */
   applySnapshot: (snap) => {

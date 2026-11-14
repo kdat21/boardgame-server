@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { AlertTriangle, Bot, Coins, Gem, Hourglass, Skull, TrainFront, WifiOff, Zap } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { AlertTriangle, ChevronDown, ChevronUp, Bot, Coins, Gem, Hourglass, Skull, TrainFront, WifiOff, Zap } from 'lucide-react';
 import { GROUPS, LABELS, RULES, money, monopolyProgress, playerAssets } from '@games/co-ty-phu-engine';
 import { useSession } from '@boardgames/client-core';
 import { useGameStore } from '../store/gameStore';
@@ -35,10 +35,13 @@ function Meter({ label, value, total, danger }) {
 export default function PlayerHud({ player }) {
   const tiles = useGameStore((s) => s.tiles);
   const myId = useSession((s) => s.myId);
+  const [open, setOpen] = useState(false);
   const isTurn = useGameStore((s) => s.currentTurnPlayerId === player.id);
 
   const progress = useMemo(() => monopolyProgress(player.id, tiles), [player.id, tiles]);
   const assets = player.totalAssets ?? playerAssets(player, tiles);
+  const isMe = player.id === myId;
+  const showDetail = isMe && open;
   const nearTypes = new Set(progress.near.map((n) => n.type));
 
   return (
@@ -51,6 +54,7 @@ export default function PlayerHud({ player }) {
     >
       <div className="flex items-center gap-2.5">
         <div
+          data-avatar={player.id}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-white/80 text-lg font-bold text-white"
           style={{ background: player.color }}
         >
@@ -64,8 +68,25 @@ export default function PlayerHud({ player }) {
           </div>
           <div className="text-[11px] text-sea-300">{isTurn ? 'Đang đi' : 'Đang chờ'}</div>
         </div>
+        {!showDetail && (
+          <div className="text-right text-[10px] uppercase text-sea-300">
+            Tiền mặt
+            <div className="text-[14px] font-bold normal-case tabular-nums text-brass">{money(player.cash)}</div>
+          </div>
+        )}
+        {isMe && (
+          <button
+            onClick={() => setOpen((o) => !o)}
+            title={open ? 'Thu gọn' : 'Xem chi tiết'}
+            aria-label={open ? 'Thu gọn' : 'Xem chi tiết'}
+            className="rounded-full p-1 text-sea-300 hover:bg-white/10"
+          >
+            {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </button>
+        )}
       </div>
 
+      {showDetail && (<>
       <div className="mt-2.5 grid grid-cols-2 gap-2">
         <div className="rounded-lg bg-sea-950/70 px-2 py-1.5">
           <div className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-sea-300">
@@ -123,12 +144,18 @@ export default function PlayerHud({ player }) {
           </Badge>
         )}
         {player.worldTourActive && <Badge icon={TrainFront} className="bg-violet-800 text-violet-100">Sẵn sàng đi Siêu Metro</Badge>}
+        {player.rentMod && (
+          <Badge icon={Coins} className={player.rentMod.mult > 1 ? 'bg-rose-900 text-rose-200' : 'bg-emerald-900 text-emerald-200'}>
+            Lần trả phí tới: {player.rentMod.mult > 1 ? '×2' : '×½'}
+          </Badge>
+        )}
         {player.escapeCards > 0 && (
           <Badge icon={Zap} className="bg-emerald-900 text-emerald-200">
             {LABELS.escapeCard} ×{player.escapeCards}
           </Badge>
         )}
       </div>
+      </>)}
     </div>
   );
 }
