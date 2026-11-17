@@ -4,7 +4,7 @@ import { MAX_PLAYERS, PhaoTetEngine } from '@games/phao-tet-engine';
 
 export default {
   id: 'phao-tet',
-  name: 'Pháo Tết',
+  name: 'Exploding Kittens',
   maxPlayers: MAX_PLAYERS,
 
   create({ roomId, broadcast, sendTo, timeScale }) {

@@ -61,12 +61,12 @@ function Seat({ p, view, myId }) {
             <Card key={c.id} card={c} size="xs" />
           ))}
           {p.safeCount > 0 && (
-            <span className="flex items-center gap-0.5 rounded bg-sea-950/70 px-1.5 py-0.5 text-[10px]" title="Số lá trong Két Sắt">
+            <span className="flex items-center gap-0.5 rounded bg-sea-950/70 px-1.5 py-0.5 text-[10px]" title="Số lá trong Tower of Power">
               <Vault size={11} /> {p.safeCount}
             </span>
           )}
           {p.marked.map((c) => (
-            <div key={c.id} title="Lá bị Đánh Dấu — ai cũng thấy">
+            <div key={c.id} title="Lá bị Mark — ai cũng thấy">
               <Card card={c} size="xs" className="ring-2 ring-rose-400" />
             </div>
           ))}
@@ -115,7 +115,7 @@ export function TurnBanner() {
   const waitingOn = view.prompts.flatMap((q) => q.waiting).filter((id) => id !== myId);
   let hint;
   if (view.stage === 'prompt' && waitingOn.length) hint = `Đang chờ ${waitingOn.map((id) => nameOf(view, id)).join(', ')} chọn…`;
-  else if (view.stage === 'window') hint = 'Ai có lá Không! có thể chặn ngay bây giờ.';
+  else if (view.stage === 'window') hint = 'Ai có lá Nope có thể chặn ngay bây giờ.';
   else if (mine) hint = 'Đánh bài (tùy ý), rồi rút một lá để kết thúc lượt.';
   else hint = `${current.name} đang suy nghĩ…`;
 
@@ -140,7 +140,7 @@ export function TurnBanner() {
   );
 }
 
-/** A card waiting to take effect, with its countdown and the Không! button. */
+/** A card waiting to take effect, with its countdown and the Nope button. */
 export function PendingBar() {
   const view = usePhao((s) => s.view);
   const myId = useSession((s) => s.myId);
@@ -170,11 +170,11 @@ export function PendingBar() {
           </div>
           <div className={`text-sm font-bold ${blocked ? 'text-rose-300' : 'text-emerald-300'}`}>
             {pending.watch
-              ? 'Ai có Thiên Lý Nhãn có thể theo dõi chỗ nhét pháo.'
+              ? 'Ai có Clairvoyance có thể theo dõi chỗ nhét pháo.'
               : blocked
-                ? `ĐANG BỊ CHẶN (${pending.nopes} lần Không!) — chặn lại để cứu?`
+                ? `ĐANG BỊ CHẶN (${pending.nopes} lần Nope) — chặn lại để cứu?`
                 : pending.nopes
-                  ? `Được gỡ chặn (${pending.nopes} lần Không!)`
+                  ? `Được gỡ chặn (${pending.nopes} lần Nope)`
                   : 'Sắp có hiệu lực…'}
           </div>
         </div>
@@ -183,7 +183,7 @@ export function PendingBar() {
             onClick={actions.nope}
             className="shrink-0 rounded-xl bg-rose-600 px-5 py-3 font-display text-xl font-black tracking-wide text-white shadow-lg transition hover:bg-rose-500 active:scale-95"
           >
-            Không!
+            Nope
           </button>
         )}
         {eye && (
@@ -191,7 +191,7 @@ export function PendingBar() {
             onClick={() => actions.play({ cardIds: [eye.id] })}
             className="shrink-0 rounded-xl bg-slate-600 px-4 py-3 font-bold text-white shadow-lg hover:bg-slate-500"
           >
-            Thiên Lý Nhãn
+            Clairvoyance
           </button>
         )}
       </div>

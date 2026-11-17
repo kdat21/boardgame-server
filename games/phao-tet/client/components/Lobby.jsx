@@ -8,8 +8,8 @@ export default function Lobby() {
   const view = usePhao((s) => s.view);
   return (
     <SharedLobby
-      title="Pháo Tết"
-      tagline="Rút bài, né pháo — người cuối cùng còn trụ lại sẽ thắng"
+      title="Exploding Kittens"
+      tagline="A card game for people who are into kittens and explosions and laser beams and sometimes goats."
       colors={PLAYER_COLORS}
       players={view?.players ?? []}
       hostId={view?.hostId}

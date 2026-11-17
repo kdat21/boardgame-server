@@ -37,7 +37,7 @@ const Section = ({ title, children }) => (
   </div>
 );
 
-/** Choices a card needs before it is played: what Thần Tài imitates, a target, a named card, cards for the safe. */
+/** Choices a card needs before it is played: what Godcat imitates, a target, a named card, cards for the safe. */
 export function PlayDialog() {
   const dialog = usePhao((s) => s.dialog);
   const view = usePhao((s) => s.view);
@@ -49,7 +49,7 @@ export function PlayDialog() {
   const [stash, setStash] = useState([]);
   if (!dialog) return null;
 
-  // Thần Tài takes on the needs of whatever it imitates.
+  // Godcat takes on the needs of whatever it imitates.
   const needs = new Set(dialog.needs);
   if (as) {
     if (CARDS[as].target === 'other') needs.add('target');
@@ -73,7 +73,7 @@ export function PlayDialog() {
         ))}
       </div>
       {needs.has('as') && (
-        <Section title="Thần Tài sẽ làm lá nào?">
+        <Section title="Godcat sẽ làm lá nào?">
           <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
             {IMITABLE.map((k) => (
               <button
@@ -117,7 +117,7 @@ export function PlayDialog() {
         </Section>
       )}
       {needs.has('stash') && (
-        <Section title={`Cất tối đa 3 lá vào Két Sắt (đã chọn ${stash.length})`}>
+        <Section title={`Cất tối đa 3 lá vào Tower of Power (đã chọn ${stash.length})`}>
           <div className="flex flex-wrap gap-2">
             {view.hand
               .filter((c) => !dialog.cardIds.includes(c.id))
@@ -154,7 +154,7 @@ function ExplodePrompt({ prompt, view }) {
     <>
       <p className="mb-4 text-sm text-sea-300">Bạn có lá cứu mạng. Dùng lá nào?</p>
       {prompt.data.options.includes('zombie') && dead.length > 0 && (
-        <Section title="Nếu dùng Hoàn Hồn — hồi sinh ai?">
+        <Section title="Nếu dùng Zombie Kitten — hồi sinh ai?">
           <PlayerPicker players={dead} value={revive} onChange={setRevive} />
         </Section>
       )}
@@ -307,7 +307,7 @@ export function PromptDialog() {
   );
 }
 
-/** Cards someone let us see (Xem Quẻ, Chia Quẻ, Bói Công Khai). */
+/** Cards someone let us see (See the Future, Share the Future 3x, Reveal the Future 3x). */
 export function PeekDialog() {
   const peek = usePhao((s) => s.peeks[0]);
   const close = usePhao((s) => s.closePeek);
@@ -338,8 +338,8 @@ export function RulesDialog({ onClose }) {
   return (
     <Modal title="Các lá bài trong ván này" icon={BookOpen} wide>
       <p className="mb-4 text-sm text-sea-300">
-        Mỗi lượt: đánh bao nhiêu lá tùy ý, rồi rút một lá để kết thúc lượt. Rút phải Pháo Nổ mà không có Xô Nước là bị loại. Người cuối cùng
-        còn sống thắng. Khi ai đó đánh bài, mọi người có vài giây để chặn bằng lá Không!.
+        Mỗi lượt: đánh bao nhiêu lá tùy ý, rồi rút một lá để kết thúc lượt. Rút phải Exploding Kitten mà không có Defuse là bị loại. Người cuối cùng
+        còn sống thắng. Khi ai đó đánh bài, mọi người có vài giây để chặn bằng lá Nope.
       </p>
       <div className="mb-4 grid max-h-[55vh] gap-2 overflow-y-auto sm:grid-cols-2">
         {Object.entries(counts)
@@ -396,7 +396,7 @@ export function WinScreen() {
   );
 }
 
-/** Explosion flash and the big Không! stamp. */
+/** Explosion flash and the big Nope stamp. */
 export function Effects() {
   const boom = usePhao((s) => s.boom);
   const nope = usePhao((s) => s.nope);

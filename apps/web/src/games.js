@@ -10,8 +10,8 @@ export const games = [
   },
   {
     id: 'phao-tet',
-    name: 'Pháo Tết',
-    tagline: 'Rút bài, né pháo — ai trụ lại cuối cùng sẽ thắng',
+    name: 'Exploding Kittens',
+    tagline: 'Kittens, explosions, laser beams and sometimes goats',
     players: '2–8 người',
     load: () => import('@games/phao-tet-client'),
   },

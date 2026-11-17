@@ -6,7 +6,7 @@
 // through `emit`.
 //
 // Flow: everything that happens is a task in a queue. A task may open a
-// reaction window (others can answer with Không!) or a prompt (someone must
+// reaction window (others can answer with Nope) or a prompt (someone must
 // choose). Either blocks the queue until it closes; follow-up steps queued with
 // `later()` then run in order. When the queue is empty, the current player acts.
 
@@ -26,7 +26,7 @@ import {
 } from './cards.js';
 
 const TIMING = {
-  window: 3500, // time to answer a played card with Không!
+  window: 3500, // time to answer a played card with Nope
   turn: 60000, // a connected human's whole turn step (server games only)
   prompt: 20000, // a connected human's choice (server games only)
   away: 2500, // a disconnected human's moves are made for them after this
@@ -177,7 +177,7 @@ export class PhaoTetEngine {
 
   /**
    * House rule: the deck always holds at least one firecracker per living player
-   * but one, so the game can always end. Revivals, Song Sinh and Bùa Hộ Mệnh can
+   * but one, so the game can always end. Revivals, Barking Kitten and Streaking Kitten can
    * otherwise leave a table where nobody can lose.
    */
   topUpBombs() {
@@ -188,7 +188,7 @@ export class PhaoTetEngine {
       s.deck.splice(this.rand(s.deck.length + 1), 0, { id: this.cid(), kind: 'bomb' });
       this.totalCards = (this.totalCards ?? 0) + 1;
     }
-    if (missing > 0) this.log(`Thêm ${missing} quả Pháo Nổ mới được nhét vào chồng bài.`, 'bad');
+    if (missing > 0) this.log(`Thêm ${missing} quả Exploding Kitten mới được nhét vào chồng bài.`, 'bad');
   }
 
   sync() {
@@ -377,7 +377,7 @@ export class PhaoTetEngine {
     s.winReason = null;
     this.totalCards = this.countAll();
     this.emit('START_GAME', {});
-    this.log(`Trò chơi bắt đầu! ${counts.bomb} quả Pháo Nổ đang nằm trong ${s.deck.length} lá bài.`, 'good');
+    this.log(`Trò chơi bắt đầu! ${counts.bomb} quả Exploding Kitten đang nằm trong ${s.deck.length} lá bài.`, 'good');
     this.beginTurn(s.players[this.rand(n)].id, 1, false);
     this.pump();
     return true;
@@ -510,7 +510,7 @@ export class PhaoTetEngine {
     this.emit('TO_DECK', { playerId: p.id });
   }
 
-  /** A drawn card lands in a hand — or in the hand of whoever put Hớt Tay Trên on the drawer. */
+  /** A drawn card lands in a hand — or in the hand of whoever put I’ll Take That on the drawer. */
   receiveDrawn(p, card) {
     let to = p;
     if (p.takenBy) {
@@ -530,29 +530,29 @@ export class PhaoTetEngine {
     if (card.kind === 'bomb') {
       if (this.count(p, 'streaking') > this.count(p, 'bomb')) {
         p.hand.push(card);
-        this.tell(p.id, 'Bạn rút phải Pháo Nổ — Bùa Hộ Mệnh giữ nó im. Đừng để mất bùa!', 'bad');
+        this.tell(p.id, 'Bạn rút phải Exploding Kitten — Streaking Kitten giữ nó im. Đừng để mất bùa!', 'bad');
         return;
       }
       return this.explode(p, card);
     }
     if (card.kind === 'imploding') {
       if (card.faceUp) {
-        this.log(`${p.name} rút phải Pháo Lép đang ngửa — nổ!`, 'bad');
+        this.log(`${p.name} rút phải Imploding Kitten đang ngửa — nổ!`, 'bad');
         this.emit('BOOM', { playerId: p.id });
         return this.eliminate(p, card);
       }
       card.faceUp = true;
-      this.log(`${p.name} rút phải Pháo Lép — nó xịt! Lật ngửa và nhét lại.`, 'bad');
-      return this.askInsert(p, card, 'Pháo Lép xịt — nhét nó (đang ngửa) vào đâu?');
+      this.log(`${p.name} rút phải Imploding Kitten — nó xịt! Lật ngửa và nhét lại.`, 'bad');
+      return this.askInsert(p, card, 'Imploding Kitten xịt — nhét nó (đang ngửa) vào đâu?');
     }
     p.hand.push(card);
     this.tell(p.id, `Bạn nhận được ${name(card.kind)}.`);
   }
 
   // --- explosions ------------------------------------------------------------------------
-  /** `card` is the firecracker, or null when something else blew up (Song Sinh). */
+  /** `card` is the firecracker, or null when something else blew up (Barking Kitten). */
   explode(p, card) {
-    this.log(`${p.name} ${card ? 'rút phải Pháo Nổ!' : 'bị pháo nổ trúng!'}`, 'bad');
+    this.log(`${p.name} ${card ? 'rút phải Exploding Kitten!' : 'bị pháo nổ trúng!'}`, 'bad');
     this.emit('BOOM', { playerId: p.id });
     const options = ['defuse', 'zombie'].filter((k) => this.count(p, k));
     if (!options.length) return this.eliminate(p, card);
@@ -577,13 +577,13 @@ export class PhaoTetEngine {
         if (use === 'zombie' && this.inConfig('clairvoyance')) {
           this.openWindow({
             kind: 'zombie_watch',
-            label: `${p.name} dùng Hoàn Hồn`,
+            label: `${p.name} dùng Zombie Kitten`,
             by: p.id,
             watch: true,
-            resolve: (pending) => this.askInsert(p, card, 'Nhét Pháo Nổ lại vào đâu?', pending.watchers),
+            resolve: (pending) => this.askInsert(p, card, 'Nhét Exploding Kitten lại vào đâu?', pending.watchers),
           });
         } else {
-          this.askInsert(p, card, 'Nhét Pháo Nổ lại vào đâu?');
+          this.askInsert(p, card, 'Nhét Exploding Kitten lại vào đâu?');
         }
       },
     });
@@ -611,7 +611,7 @@ export class PhaoTetEngine {
     p.takenBy = null;
   }
 
-  /** A player holds more Pháo Nổ than Bùa Hộ Mệnh allows: the extra ones go off. */
+  /** A player holds more Exploding Kitten than Streaking Kitten allows: the extra ones go off. */
   checkHeldBombs(...players) {
     for (const p of players) {
       if (!p?.alive || this.count(p, 'bomb') <= this.count(p, 'streaking')) continue;
@@ -635,9 +635,9 @@ export class PhaoTetEngine {
         const pos = Math.max(0, Math.min(deck.length, answers[p.id].position));
         deck.splice(pos, 0, card);
         this.announceToDeck(p);
-        if (card.faceUp) this.log(`Pháo Lép đang nằm ngửa ở vị trí ${pos + 1} từ trên xuống.`, 'bad');
+        if (card.faceUp) this.log(`Imploding Kitten đang nằm ngửa ở vị trí ${pos + 1} từ trên xuống.`, 'bad');
         else this.log(`${p.name} lén nhét một lá vào chồng bài.`);
-        for (const w of watchers) this.tell(w, `Thiên Lý Nhãn: ${p.name} nhét Pháo Nổ vào vị trí ${pos + 1} từ trên xuống.`, 'good');
+        for (const w of watchers) this.tell(w, `Clairvoyance: ${p.name} nhét Exploding Kitten vào vị trí ${pos + 1} từ trên xuống.`, 'good');
         for (const pl of [p, ...watchers.map((w) => this.player(w))]) pl?.seen?.set(card.id, card.kind);
       },
     });
@@ -769,7 +769,7 @@ export class PhaoTetEngine {
   }
 
   // --- the reaction window -----------------------------------------------------------------
-  /** Give everyone a moment to answer with Không! (or Thiên Lý Nhãn when `watch`). */
+  /** Give everyone a moment to answer with Nope (or Clairvoyance when `watch`). */
   openWindow({ kind, label, by, target = null, cards = [], watch = false, resolve, cancel }) {
     const needed = watch ? this.inConfig('clairvoyance') : this.inConfig('nope');
     if (!needed) return resolve({ watchers: [] });
@@ -812,7 +812,7 @@ export class PhaoTetEngine {
     this.cancel(this.windowTimer);
     this.windowTimer = this.after(TIMING.window, () => this.closeWindow());
     this.stats.played.nope = (this.stats.played.nope ?? 0) + 1;
-    this.log(`${p.name}: Không! ${pending.nopes % 2 ? '(bị chặn)' : '(được tiếp tục)'}`, pending.nopes % 2 ? 'bad' : 'good');
+    this.log(`${p.name}: Nope ${pending.nopes % 2 ? '(bị chặn)' : '(được tiếp tục)'}`, pending.nopes % 2 ? 'bad' : 'good');
     this.emit('NOPE', { playerId: p.id, nopes: pending.nopes });
     this.sync();
     this.think();
@@ -827,13 +827,13 @@ export class PhaoTetEngine {
     const cards = ids.map((id) => p.hand.find((c) => c.id === id));
     if (!cards.length || cards.some((c) => !c) || new Set(ids).size !== ids.length) return false;
 
-    // Thiên Lý Nhãn is the one card played into someone else's moment.
+    // Clairvoyance is the one card played into someone else's moment.
     if (s.pending?.watch) {
       if (cards.length !== 1 || cards[0].kind !== 'clairvoyance' || s.pending.watchers.includes(p.id) || p.id === s.pending.by) return false;
       s.discard.push(this.takeFromHand(p, cards[0].id));
       this.announcePlay(p, cards);
       s.pending.watchers.push(p.id);
-      this.log(`${p.name} dùng Thiên Lý Nhãn để theo dõi.`);
+      this.log(`${p.name} dùng Clairvoyance để theo dõi.`);
       this.sync();
       return true;
     }
@@ -906,7 +906,7 @@ export class PhaoTetEngine {
       return t && t.alive && t.id !== p.id ? t : null;
     };
 
-    // Món Tết combos
+    // Cat Card combos
     if (cards.length === 2 || cards.length === 3) {
       if (!myTurn || !cards.every((c) => isFood(c.kind))) return null;
       const plain = new Set(cards.filter((c) => !CARDS[c.kind].wild).map((c) => c.kind));
@@ -927,12 +927,12 @@ export class PhaoTetEngine {
     if (kind === 'godcat') {
       if (!IMITABLE.includes(as)) return null;
       kind = as;
-      label = `Thần Tài (làm ${name(as)})`;
+      label = `Godcat (làm ${name(as)})`;
     } else if (kind === 'clone') {
       const below = s.discard.at(-1)?.kind;
       if (!IMITABLE.includes(below)) return null;
       kind = below;
-      label = `Nhân Bản (thành ${name(below)})`;
+      label = `Clone (thành ${name(below)})`;
     }
     const def = CARDS[kind];
     if (def.play === 'turn' && !myTurn) return null;
@@ -954,12 +954,12 @@ export class PhaoTetEngine {
     return { kind, label, target: t?.id ?? null, resolve: () => effect.call(this, p, args) };
   }
 
-  /** Take a random card (pair) or a named one (trio). Két Sắt sends thieves to its contents instead. */
+  /** Take a random card (pair) or a named one (trio). Tower of Power sends thieves to its contents instead. */
   steal(p, t, named) {
     let card = null;
     if (t.safe.length) {
       card = t.safe.splice(this.rand(t.safe.length), 1)[0];
-      this.log(`${p.name} phải bốc mù từ Két Sắt của ${t.name}.`);
+      this.log(`${p.name} phải bốc mù từ Tower of Power của ${t.name}.`);
     } else if (named) {
       const found = t.hand.find((c) => c.kind === named);
       if (found) card = this.takeFromHand(t, found.id);
@@ -1042,7 +1042,7 @@ export class PhaoTetEngine {
       this.ask({
         type: 'give',
         players: [t.id],
-        data: { title: `Chọn một lá để cho ${p.name} (Xin Lộc)` },
+        data: { title: `Chọn một lá để cho ${p.name} (Favor)` },
         handle: (answers) => {
           const card = this.takeFromHand(t, answers[t.id].cardId);
           if (!card) return;
@@ -1062,10 +1062,10 @@ export class PhaoTetEngine {
       this.effects.shuffle.call(this);
     },
     see3(p) {
-      this.peek(p, 3, 'Xem Quẻ — 3 lá trên cùng');
+      this.peek(p, 3, 'See the Future — 3 lá trên cùng');
     },
     see5(p) {
-      this.peek(p, 5, 'Xem Quẻ Lớn — 5 lá trên cùng');
+      this.peek(p, 5, 'See the Future 5x — 5 lá trên cùng');
     },
     reveal3(p) {
       const cards = this.s.deck.slice(0, 3);
@@ -1074,16 +1074,16 @@ export class PhaoTetEngine {
       this.log(`3 lá trên cùng: ${cards.map((c) => name(c.kind)).join(', ') || 'không còn lá nào'}.`);
     },
     alter3(p) {
-      this.arrange(p, 3, 'Sắp Đặt — xếp lại 3 lá trên cùng');
+      this.arrange(p, 3, 'Alter the Future — xếp lại 3 lá trên cùng');
     },
     alter3now(p) {
-      this.arrange(p, 3, 'Sắp Đặt Gấp — xếp lại 3 lá trên cùng');
+      this.arrange(p, 3, 'Alter the Future 3x NOW — xếp lại 3 lá trên cùng');
     },
     alter5(p) {
-      this.arrange(p, 5, 'Sắp Đặt Lớn — xếp lại 5 lá trên cùng');
+      this.arrange(p, 5, 'Alter the Future 5x — xếp lại 5 lá trên cùng');
     },
     share3(p) {
-      this.arrange(p, 3, 'Chia Quẻ — xếp lại rồi cho người kế tiếp xem', this.nextAlive(p.id));
+      this.arrange(p, 3, 'Share the Future 3x — xếp lại rồi cho người kế tiếp xem', this.nextAlive(p.id));
     },
     swap() {
       const deck = this.s.deck;
@@ -1095,11 +1095,11 @@ export class PhaoTetEngine {
       const bombs = deck.filter((c) => c.kind === 'bomb');
       const rest = this.shuffle(deck.filter((c) => c.kind !== 'bomb'));
       this.s.deck = [...bombs, ...rest];
-      this.log(`Pháo Dồn! ${bombs.length} quả Pháo Nổ đang nằm trên cùng chồng bài.`, 'bad');
+      this.log(`Catomic Bomb! ${bombs.length} quả Exploding Kitten đang nằm trên cùng chồng bài.`, 'bad');
       if (p.id === this.s.currentId) this.endStep();
     },
     garbage() {
-      this.collectCards('garbage', this.alive(), 'Dọn Nhà — chọn một lá để xáo vào chồng bài', (g, card) => {
+      this.collectCards('garbage', this.alive(), 'Garbage Collection — chọn một lá để xáo vào chồng bài', (g, card) => {
         this.s.deck.push(card);
         this.announceToDeck(g);
         this.log(`${g.name} bỏ một lá vào chồng bài.`);
@@ -1112,7 +1112,7 @@ export class PhaoTetEngine {
       for (const g of order) {
         this.later(() => {
           if (!g.alive || !g.hand.length) return;
-          this.collectCards('potluck', [g], 'Góp Gạo — chọn một lá đặt lên trên cùng chồng bài', (giver, card) => {
+          this.collectCards('potluck', [g], 'Potluck — chọn một lá đặt lên trên cùng chồng bài', (giver, card) => {
             this.s.deck.unshift(card);
             this.announceToDeck(giver);
             this.log(`${giver.name} đặt một lá lên trên cùng.`);
@@ -1123,14 +1123,14 @@ export class PhaoTetEngine {
     feed_dead(p, { target }) {
       const dead = this.player(target);
       const givers = this.alive().filter((o) => o.id !== p.id);
-      this.collectCards('feed_dead', givers, `Cúng Cô Hồn — chọn một lá cho ${dead.name}`, (g, card) => {
+      this.collectCards('feed_dead', givers, `Feed The Dead — chọn một lá cho ${dead.name}`, (g, card) => {
         dead.hand.push(card);
         this.announcePass(g, dead, card);
         this.log(`${g.name} cúng cho ${dead.name} một lá.`);
       });
     },
     grave_robber() {
-      this.collectCards('grave_robber', this.dead(), 'Trộm Mộ — chọn một lá để xáo vào chồng bài', (g, card) => {
+      this.collectCards('grave_robber', this.dead(), 'Grave Robber — chọn một lá để xáo vào chồng bài', (g, card) => {
         this.s.deck.push(card);
         this.announceToDeck(g);
         this.log(`Một lá của ${g.name} bị xáo vào chồng bài.`);
@@ -1151,7 +1151,7 @@ export class PhaoTetEngine {
       this.ask({
         type: 'keep',
         players: [p.id],
-        data: { title: 'Đào Sâu', keepLabel: 'Giữ lá này', otherLabel: 'Úp lại, rút lá kế tiếp' },
+        data: { title: 'Dig Deeper', keepLabel: 'Giữ lá này', otherLabel: 'Úp lại, rút lá kế tiếp' },
         secret: { [p.id]: { card: pub(first) } },
         handle: (answers) => {
           if (answers[p.id].keep || !s.deck.length) {
@@ -1175,7 +1175,7 @@ export class PhaoTetEngine {
       this.ask({
         type: 'keep',
         players: [p.id],
-        data: { title: 'Lật Ngược — lá dưới cùng', keepLabel: 'Giữ lá này', otherLabel: 'Đặt lên trên cùng' },
+        data: { title: 'Raising Heck — lá dưới cùng', keepLabel: 'Giữ lá này', otherLabel: 'Đặt lên trên cùng' },
         secret: { [p.id]: { card: pub(card) } },
         handle: (answers) => {
           if (answers[p.id].keep) {
@@ -1195,7 +1195,7 @@ export class PhaoTetEngine {
       const card = this.s.deck.shift();
       if (!card) return this.endStep();
       if (p.blind) this.unblind(p);
-      this.askInsert(p, card, 'Chôn Bài — nhét lá này vào đâu?');
+      this.askInsert(p, card, 'Bury — nhét lá này vào đâu?');
       this.later(() => this.endStep());
     },
     take(p, { target, card }) {
@@ -1235,7 +1235,7 @@ export class PhaoTetEngine {
       if (placed) p.table.push(placed);
       const stored = stash.map((id) => this.takeFromHand(p, id)).filter(Boolean);
       p.safe.push(...stored);
-      this.log(`${p.name} dựng Két Sắt${stored.length ? ` và cất ${stored.length} lá vào trong` : ''}.`);
+      this.log(`${p.name} dựng Tower of Power${stored.length ? ` và cất ${stored.length} lá vào trong` : ''}.`);
       this.checkHeldBombs(p);
     },
     barking(p, { card }) {
@@ -1251,13 +1251,13 @@ export class PhaoTetEngine {
       if (!holder) {
         const placed = this.removeFromDiscard(card.id);
         if (placed) p.table.push(placed);
-        this.log(`${p.name} đặt Pháo Song Sinh trước mặt — chờ lá còn lại.`);
+        this.log(`${p.name} đặt Barking Kitten trước mặt — chờ lá còn lại.`);
         return;
       }
       if (holder.hand.includes(twin)) this.takeFromHand(holder, twin.id);
       else holder.table = holder.table.filter((c) => c !== twin);
       this.s.discard.push(twin);
-      this.log(`Hai quả Song Sinh gặp nhau — ${holder.name} dính đòn!`, 'bad');
+      this.log(`Hai quả Barking Kitten gặp nhau — ${holder.name} dính đòn!`, 'bad');
       this.explode(holder, null);
     },
     armageddon(p) {
@@ -1270,13 +1270,13 @@ export class PhaoTetEngine {
       const lucky = alive[0];
       const unlucky = alive[1] ?? alive[0];
       lucky.hand.push(godcat);
-      this.log(`Giao Thừa! Thần Tài về tay ${lucky.name}.`, 'good');
+      this.log(`Armageddon! Godcat về tay ${lucky.name}.`, 'good');
       if (devil) {
-        this.log(`Ông Ba Bị tìm tới ${unlucky.name}!`, 'bad');
+        this.log(`Devilcat tìm tới ${unlucky.name}!`, 'bad');
         const bucket = this.takeKind(unlucky, 'defuse');
         if (bucket) {
           s.discard.push(bucket);
-          this.log(`${unlucky.name} mất một Xô Nước để đuổi Ông Ba Bị.`);
+          this.log(`${unlucky.name} mất một Defuse để đuổi Devilcat.`);
         } else {
           this.emit('BOOM', { playerId: unlucky.id });
           this.eliminate(unlucky, null);

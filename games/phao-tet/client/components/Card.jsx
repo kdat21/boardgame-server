@@ -1,84 +1,28 @@
-import {
-  ArrowDownToLine,
-  ArrowDownUp,
-  ArrowUpFromLine,
-  Ban,
-  Bomb,
-  Box,
-  Candy,
-  Carrot,
-  ChevronsRight,
-  Cherry,
-  Citrus,
-  CircleDashed,
-  CookingPot,
-  Copy,
-  Crosshair,
-  Droplets,
-  Dumbbell,
-  Eye,
-  EyeOff,
-  Flame,
-  Ghost,
-  Gift,
-  Hand,
-  HandHeart,
-  Layers,
-  Link2,
-  Megaphone,
-  Nut,
-  PartyPopper,
-  Pickaxe,
-  RefreshCcw,
-  ScanEye,
-  Share2,
-  Shield,
-  Shovel,
-  Shuffle,
-  SkipForward,
-  Skull,
-  Sparkles,
-  Swords,
-  Tag,
-  Telescope,
-  Trash2,
-  Vault,
-  Wand2,
-  WandSparkles,
-} from 'lucide-react';
-import { CARDS, GROUPS } from '@games/phao-tet-engine';
-
-export const ICONS = {
-  ArrowDownToLine, ArrowDownUp, ArrowUpFromLine, Ban, Bomb, Box, Candy, Carrot, ChevronsRight, Cherry, Citrus,
-  CircleDashed, CookingPot, Copy, Crosshair, Droplets, Dumbbell, Eye, EyeOff, Flame, Ghost, Gift, Hand, HandHeart,
-  Layers, Link2, Megaphone, Nut, PartyPopper, Pickaxe, RefreshCcw, ScanEye, Share2, Shield, Shovel, Shuffle,
-  SkipForward, Skull, Sparkles, Swords, Tag, Telescope, Trash2, Vault, Wand2, WandSparkles,
-};
+import { CARDS } from '@games/phao-tet-engine';
+import { backUrl, faceUrl } from './cardFace.js';
 
 const SIZES = {
-  xs: { box: 'h-14 w-10', name: 'text-[8px]', text: null, radius: 'rounded-md' },
-  sm: { box: 'h-24 w-16', name: 'text-[10px]', text: null, radius: 'rounded-lg' },
-  md: { box: 'h-36 w-24', name: 'text-xs', text: 'text-[9px]', radius: 'rounded-xl' },
-  lg: { box: 'h-48 w-32', name: 'text-sm', text: 'text-[11px]', radius: 'rounded-xl' },
+  xs: 'h-14 w-10 rounded-md',
+  sm: 'h-24 w-16 rounded-lg',
+  md: 'h-36 w-24 rounded-xl',
+  lg: 'h-48 w-32 rounded-xl',
+  hand: 'h-[13.5rem] w-[9.35rem] rounded-2xl',
 };
 
-export function CardIcon({ kind, className, style }) {
-  const Icon = ICONS[CARDS[kind]?.icon] ?? Sparkles;
-  return <Icon className={className} style={style} />;
+/** The card's emoji, as printed in the corner of the card. */
+export function CardIcon({ kind, className }) {
+  return <span className={className}>{CARDS[kind]?.emoji ?? '✨'}</span>;
 }
 
-/** The back of a card: a red envelope with a firecracker. */
+/** The back of a card: a red envelope pattern with a lantern and a firecracker. */
 export function CardBack({ size = 'md', className = '' }) {
-  const s = SIZES[size];
   return (
-    <div
-      className={`${s.box} ${s.radius} ${className} flex shrink-0 items-center justify-center border-2 border-brass-dark shadow-md`}
-      style={{ background: 'repeating-linear-gradient(45deg, #b91c1c 0 6px, #a11717 6px 12px)' }}
-    >
-      <div className={`flex h-[70%] w-[70%] items-center justify-center ${s.radius} border border-brass/70`}>
-        <Flame className="h-1/2 w-1/2 text-brass" />
-      </div>
-    </div>
+    <img
+      src={backUrl()}
+      alt=""
+      draggable={false}
+      className={`${SIZES[size]} ${className} shrink-0 select-none object-fill shadow-md ring-1 ring-black/30`}
+    />
   );
 }
 
@@ -97,30 +41,21 @@ export default function Card({ card, size = 'md', selected = false, onClick, dis
       back
     );
   }
-  const def = CARDS[card.kind] ?? { name: card.kind, group: 'chaos', text: '' };
-  const color = GROUPS[def.group]?.color ?? '#475569';
-  const s = SIZES[size];
+  const def = CARDS[card.kind] ?? { name: card.kind, text: '' };
   const Tag = onClick ? 'button' : 'div';
   return (
     <Tag
       type={onClick ? 'button' : undefined}
       onClick={onClick}
       disabled={onClick ? disabled : undefined}
-      title={`${def.name} — ${def.text}`}
-      className={`${s.box} ${s.radius} ${className} relative flex shrink-0 flex-col overflow-hidden border-2 bg-parchment text-left text-ink shadow-md transition
+      title={`${def.title ?? def.name} (${def.name}) — ${def.text}`}
+      className={`${SIZES[size]} ${className} relative block shrink-0 overflow-hidden text-left shadow-md ring-1 ring-black/30 transition
         ${onClick && !disabled ? 'hover:-translate-y-1' : ''} ${selected ? '-translate-y-3 ring-4 ring-brass' : ''} ${disabled ? 'opacity-50' : ''}`}
-      style={{ borderColor: color }}
     >
-      <div className="flex h-[42%] items-center justify-center" style={{ background: color }}>
-        <CardIcon kind={card.kind} className="h-3/5 w-2/5 text-white" />
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-0.5 px-1 py-1">
-        <div className={`${s.name} text-center font-bold leading-tight`}>{def.name}</div>
-        {s.text && <div className={`${s.text} line-clamp-5 leading-snug text-stone-600`}>{def.text}</div>}
-      </div>
-      {card.faceUp && <span className="absolute right-1 top-1 rounded bg-black/40 px-1 text-[8px] font-bold text-white">NGỬA</span>}
+      <img src={faceUrl(card.kind)} alt={def.name} draggable={false} className="h-full w-full select-none object-fill" />
+      {card.faceUp && <span className="absolute right-1 top-1 rounded bg-black/60 px-1 text-[8px] font-bold text-white">NGỬA</span>}
       {count != null && (
-        <span className="absolute left-1 top-1 rounded-full bg-black/50 px-1.5 text-[10px] font-bold text-white">×{count}</span>
+        <span className="absolute left-1 top-1 rounded-full bg-black/60 px-1.5 text-[10px] font-bold text-white">×{count}</span>
       )}
     </Tag>
   );

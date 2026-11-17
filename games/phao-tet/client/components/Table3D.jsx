@@ -1,7 +1,7 @@
-// The Pháo Tết table in 3D: a lacquered round table, the draw pile, the discard
+// The Pháo Tết table in 3D: a wooden oval table, the draw pile, the discard
 // pile and the altar in the middle, every player seated around it with their
-// face-down hand, and cards flying between them. Your own hand stays in the
-// HTML panel below the canvas.
+// face-down hand, and cards flying between them. Your own hand is held in front of
+// the screen (see Hand.jsx).
 import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
@@ -14,6 +14,7 @@ import { usePhao } from '../store.js';
 import { actions } from '../socket.js';
 import { CARD_H, CARD_T, CARD_W, backTexture, cardTexture } from './cardTextures.js';
 import { dropTarget } from './Hand.jsx';
+import { woodTexture } from './woodTexture.js';
 
 const RX = 7.4; // table radii
 const RZ = 5;
@@ -22,7 +23,7 @@ const DISCARD = new THREE.Vector3(0.5, 0, -0.3);
 const ALTAR = new THREE.Vector3(2.8, 0, -0.6);
 const MY_HAND = new THREE.Vector3(0, 1.4, RZ + 1.2);
 const HOME = [0, 11.5, 11.8];
-const TARGET = [0, 0, 0.9];
+const TARGET = [0, 0, 2.6];
 const EDGE = '#e8dcc0';
 const LABEL_Z = [20, 0]; // keep labels under the HTML dialogs
 
@@ -282,19 +283,14 @@ function Lantern({ position }) {
 }
 
 function Table() {
+  const wood = woodTexture();
   return (
     <group>
       <mesh position={[0, -0.2, 0]} scale={[RX + 0.45, 1, RZ + 0.45]} receiveShadow>
         <cylinderGeometry args={[1, 1, 0.4, 72]} />
-        <meshStandardMaterial color="#3b1a10" roughness={0.45} />
-      </mesh>
-      <mesh position={[0, 0.002, 0]} scale={[RX, 1, RZ]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <circleGeometry args={[1, 72]} />
-        <meshStandardMaterial color="#6b1220" roughness={0.95} />
-      </mesh>
-      <mesh position={[0, 0.004, 0]} scale={[RX - 0.35, 1, RZ - 0.35]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.985, 1, 96]} />
-        <meshStandardMaterial color="#d4a017" metalness={0.4} roughness={0.4} />
+        <meshStandardMaterial attach="material-0" color="#5a3219" roughness={0.55} />
+        <meshStandardMaterial attach="material-1" map={wood} roughness={0.5} />
+        <meshStandardMaterial attach="material-2" color="#3a1f0f" />
       </mesh>
     </group>
   );
@@ -359,7 +355,7 @@ function Scene() {
 
   return (
     <>
-      <hemisphereLight args={['#fff7ed', '#3d1218', 1.0]} />
+      <hemisphereLight args={['#fff4e3', '#3a2412', 1.0]} />
       <directionalLight
         position={[6, 14, 8]}
         intensity={2.1}

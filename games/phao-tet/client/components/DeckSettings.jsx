@@ -25,7 +25,7 @@ export default function DeckSettings() {
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <h3 className="font-display text-lg font-bold">Bộ bài</h3>
         <span className="text-sm text-sea-300">
-          {totalCards(counts)} lá · {counts.bomb} Pháo Nổ{counts.imploding ? ` + ${counts.imploding} Pháo Lép` : ''} · {counts.defuse} Xô Nước · cho{' '}
+          {totalCards(counts)} lá · {counts.bomb} Exploding Kitten{counts.imploding ? ` + ${counts.imploding} Imploding Kitten` : ''} · {counts.defuse} Defuse · cho{' '}
           {players} người
         </span>
         {host ? (
@@ -79,10 +79,13 @@ export default function DeckSettings() {
                     className="h-4 w-4 accent-[#f5c842]"
                     aria-label={CARDS[k].name}
                   />
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded" style={{ background: info.color }}>
-                    <CardIcon kind={k} className="h-3 w-3 text-white" />
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-sm leading-none" style={{ background: info.color }}>
+                    <CardIcon kind={k} />
                   </span>
-                  <span className="min-w-0 flex-1 truncate">{CARDS[k].name}</span>
+                  <span className="min-w-0 flex-1 truncate">
+                    {CARDS[k].title}
+                    <span className="ml-1 text-xs text-sea-300">({CARDS[k].name})</span>
+                  </span>
                   {on && host && !locked ? (
                     <span className="flex items-center gap-1">
                       <button onClick={() => setCount(k, n - 1)} className="rounded bg-sea-800 p-0.5 hover:bg-sea-700" aria-label={`Bớt ${CARDS[k].name}`}>
@@ -103,7 +106,7 @@ export default function DeckSettings() {
         ))}
       </div>
       <p className="mt-3 text-xs text-sea-300/80">
-        Số lá được tính tự động theo số người chơi. Pháo Nổ luôn ít hơn số người một quả; mỗi người được chia sẵn một Xô Nước.
+        Số lá được tính tự động theo số người chơi. Exploding Kitten luôn ít hơn số người một quả; mỗi người được chia sẵn một Defuse.
       </p>
     </div>
   );
