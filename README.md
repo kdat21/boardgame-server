@@ -45,6 +45,19 @@ duplicate or leak a card, then plays a few thousand bot-only Cờ Cá Ngựa gam
 across every combination of house rules, then boots a throwaway server and plays
 all three games over real sockets.
 
+## Deploying the web app to Vercel
+
+`vercel.json` builds `apps/web` and serves it as a static site (every path falls back to
+the app, so `/vo-dai` and the other game links work). Practice mode against bots runs
+entirely in the browser, so it works there on its own.
+
+Online rooms need the game server (`apps/server`), which Vercel cannot run: it keeps
+rooms in memory and holds Socket.IO connections open. Host it on a service that runs a
+long-lived Node process (Render, Railway, Fly.io, a VPS…) with `npm install && npm start`,
+then set **`VITE_GAME_SERVER_URL`** in the Vercel project (e.g. `https://my-server.example.com`)
+and redeploy; the lobby will connect there by default. Set the server's `CORS_ORIGIN` to
+the Vercel address if you don't want it open to every site.
+
 ## Server settings (environment variables)
 
 | Variable | Default | Meaning |

@@ -14,10 +14,11 @@ const saved = (() => {
 })();
 
 // When the game server serves this page, it is also the socket address. Under
-// `vite dev` the server runs separately on its own port.
-const defaultServerUrl = import.meta.env.DEV
-  ? `${window.location.protocol}//${window.location.hostname}:3001`
-  : window.location.origin;
+// `vite dev` the server runs separately on its own port. A static host (e.g. Vercel)
+// sets VITE_GAME_SERVER_URL at build time to point at a game server hosted elsewhere.
+const defaultServerUrl =
+  import.meta.env.VITE_GAME_SERVER_URL ||
+  (import.meta.env.DEV ? `${window.location.protocol}//${window.location.hostname}:3001` : window.location.origin);
 
 const inputClass =
   'w-full rounded-lg border border-sea-700 bg-sea-950 px-3 py-2 text-white outline-none placeholder:text-sea-300/50 focus:border-brass';
