@@ -114,7 +114,9 @@ export class RoomManager {
       room = { id: roomId, gameId, seats: new Map(), cleanupTimer: null };
       room.game = definition.create({
         roomId,
-        broadcast: (event, data) => this.io.to(roomId).emit(event, data),
+        // `{ volatile: true }` lets Socket.IO drop a message a slow client is not ready for
+        // (real-time games' snapshots: a newer one is coming anyway).
+        broadcast: (event, data, opts) => (opts?.volatile ? this.io.to(roomId).volatile : this.io.to(roomId)).emit(event, data),
         // Private messages (a player's own hand, a peek at the deck) go to that seat only.
         sendTo: (playerId, event, data) => {
           for (const seat of room.seats.values()) if (seat.playerId === playerId) seat.socket?.emit(event, data);

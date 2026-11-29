@@ -63,6 +63,7 @@ try {
 
   console.log('Limits');
   const d = player('Dũng', 'room1');
+  await until(() => d.id); // seat the fourth before the fifth knocks, or they race for the last seat
   const e = player('Em', 'room1');
   await until(() => e.error);
   check(e.error?.code === 'room_full' && !e.id, 'fifth player is refused: room full');
@@ -247,6 +248,66 @@ try {
   check(x.over?.reason === 'time' || x.over?.reason === 'finished', `timed game ends (${x.over?.reason})`);
   check(x.over?.ranking?.length === 3 && x.over.ranking.every((r) => Number.isFinite(r.home) && Number.isFinite(r.track)), 'final ranking scores every player');
   [x, y2].forEach((p) => p.socket.disconnect());
+
+  console.log('Võ Đài Hỗn Chiến');
+  /** A fighter that mashes random buttons, one input per frame like a real client. */
+  function fighter(name, roomId, clientId = `vd-${name}`) {
+    const socket = io(URL, { transports: ['websocket'], forceNew: true });
+    const me = { name, socket, id: null, state: null, error: null, over: null, snaps: 0, lastSnap: null, fx: 0, seq: 0, timer: null };
+    socket.on('connect', () => socket.emit('JOIN_ROOM', { roomId, name, clientId, game: 'vo-dai', variant: 'naruto' }));
+    socket.on('JOIN_ROOM', (p) => { me.id = p.playerId; me.state = p.state; });
+    socket.on('GAME_STATE', (s) => { me.state = s; });
+    socket.on('GAME_OVER', (p) => { me.over = p; });
+    socket.on('FX', () => me.fx++);
+    socket.on('SNAP', (p) => { me.snaps++; me.lastSnap = p; });
+    me.mash = () => {
+      me.timer = setInterval(() => socket.emit('INPUT', { seq: ++me.seq, m: Math.floor(Math.random() * 256) }), 16);
+    };
+    me.stop = () => clearInterval(me.timer);
+    return me;
+  }
+  const f1 = fighter('Phong', 'vodai1');
+  await until(() => f1.id);
+  const f2 = fighter('Quân', 'VODAI1');
+  await until(() => f2.id && f1.state?.players.length === 2);
+  check(f1.state.players.length === 2 && f1.state.players[0].variant === 'naruto', 'two fighters share a room; their figure is kept');
+  f2.socket.emit('CONFIGURE', { mode: 'timed' });
+  await sleep(150);
+  check(f1.state.settings.mode === 'stock', 'only the host sets up the match');
+  f1.socket.emit('CONFIGURE', { mode: 'timed', minutes: 2, stage: 'ha-long', items: true });
+  f2.socket.emit('SET_STYLE', { style: 'ranged' });
+  f1.socket.emit('ADD_BOT');
+  await until(() => f2.state.players.length === 3 && f2.state.settings.mode === 'timed');
+  check(f2.state.players.find((p) => p.id === f2.id)?.style === 'ranged' && f2.state.players[2].isBot, 'styles are per player; the host adds a bot');
+
+  f1.socket.emit('START_GAME');
+  f1.mash();
+  f2.mash();
+  await until(() => f1.state.phase === 'playing' && f1.snaps > 20, 8000);
+  check(f1.snaps > 20 && f1.lastSnap?.world?.fighters?.length === 3, `snapshots stream (${f1.snaps})`);
+  await until(() => f1.lastSnap?.acks?.[f1.id] > 10, 5000);
+  check(f1.lastSnap?.acks?.[f1.id] > 10, 'the server acknowledges inputs');
+  f2.socket.emit('INPUT', { seq: 'bad', m: 'x' });
+  f2.socket.emit('INPUT', null);
+  check((await fetch(`${URL}/health`)).ok, 'malformed inputs are ignored');
+
+  const f2Id = f2.id;
+  f2.stop();
+  f2.socket.disconnect();
+  await until(() => f1.state.players.find((p) => p.id === f2Id)?.connected === false);
+  check(f1.state.players.find((p) => p.id === f2Id)?.connected === false, 'a dropped fighter keeps their seat (a bot fights for them)');
+  const f2b = fighter('Quân', 'vodai1');
+  await until(() => f2b.id);
+  check(f2b.id === f2Id && f2b.state?.phase !== 'waiting', 'a returning fighter gets their seat back');
+  f2b.mash();
+
+  await until(() => f1.over, 60000);
+  check(f1.over?.reason === 'time' && f1.over.ranking.length === 3, `timed fight ends with a ranking (${f1.over?.reason})`);
+  check(f1.fx > 0, 'effects (hits, jumps) were sent');
+  [f1, f2b].forEach((p) => {
+    p.stop();
+    p.socket.disconnect();
+  });
 } finally {
   server.kill();
 }

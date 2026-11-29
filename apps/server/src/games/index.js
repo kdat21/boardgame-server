@@ -6,7 +6,8 @@
 //     name: 'My Game',
 //     maxPlayers: 4,
 //     create({ roomId, broadcast, sendTo, timeScale }) {
-//       // broadcast(event, payload) sends to everyone in the room;
+//       // broadcast(event, payload, { volatile }?) sends to everyone in the room
+//       // (volatile: may be dropped for a slow client — for real-time snapshots);
 //       // sendTo(playerId, event, payload) sends to one player (hidden information).
 //       return {
 //         addPlayer({ id, name, color }),   // -> truthy if seated, falsy if refused
@@ -22,9 +23,10 @@
 
 import coCaNgua from './coCaNgua.js';
 import coTyPhu from './coTyPhu.js';
+import voDai from './voDai.js';
 import phaoTet from './phaoTet.js';
 
-const games = new Map([coTyPhu, phaoTet, coCaNgua].map((game) => [game.id, game]));
+const games = new Map([coTyPhu, phaoTet, coCaNgua, voDai].map((game) => [game.id, game]));
 
 export const getGame = (id) => games.get(id);
 export const listGames = () => [...games.values()].map(({ id, name, maxPlayers }) => ({ id, name, maxPlayers }));

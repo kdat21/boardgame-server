@@ -1,0 +1,8 @@
+{
+  "name": "@games/vo-dai-engine",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": { ".": "./index.js" },
+  "scripts": { "test": "node test/sim.js" }
+}

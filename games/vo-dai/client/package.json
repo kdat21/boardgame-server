@@ -1,0 +1,20 @@
+{
+  "name": "@games/vo-dai-client",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.jsx"
+  },
+  "dependencies": {
+    "@boardgames/client-core": "*",
+    "@boardgames/ui": "*",
+    "@games/vo-dai-engine": "*",
+    "@react-three/drei": "^9.122.0",
+    "@react-three/fiber": "^8.18.0",
+    "lucide-react": "^0.453.0",
+    "react": "^18.3.1",
+    "three": "^0.169.0",
+    "zustand": "^4.5.5"
+  }
+}

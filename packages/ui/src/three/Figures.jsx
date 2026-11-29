@@ -1,7 +1,13 @@
 // Toy-style figures for the characters in ../characters.js. Everything is built from a few
 // primitives on a shared chibi body, so a figure is its outfit, hair and signature prop.
 // Feet at y = 0, about 0.7 tall. Held props extend along the arm's local -y axis.
-import { useRef } from 'react';
+//
+// Rig (optional): pass `rig` (a ref, e.g. useRef({})) to <Figure> and the chibi body fills
+// rig.current with its joints — head, armL, armR, legL, legR (L = the figure's −x side) —
+// each a group whose rest rotation is kept in userData.rest. A game can rotate them every
+// frame to animate the figure. `hand` (a node) is drawn in the right hand (+x side), so a
+// held prop follows the arm. Without a rig nothing changes.
+import { createContext, useContext, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { resolveVariant } from '../characters.js';
@@ -71,14 +77,50 @@ const POSES = {
   back: [0.7, 0.45],
 };
 
+const RigContext = createContext(null);
+
+/** Ref callback registering a joint in the figure's rig, remembering its rest rotation. */
+function useJoint(name) {
+  const rig = useContext(RigContext);
+  if (!rig) return undefined;
+  return (o) => {
+    if (!o) return;
+    o.userData.rest ??= o.rotation.clone(); // once: later re-renders must not record an animated pose
+    rig.joints.current[name] = o;
+  };
+}
+
 function Arm({ side, pose, sleeve, hand, torsoW, item, extra }) {
   const [rx, rz] = POSES[pose] ?? POSES.down;
+  const rig = useContext(RigContext);
+  const joint = useJoint(side < 0 ? 'armL' : 'armR');
   return (
-    <group position={[side * (torsoW / 2 + 0.025), 0.385, 0]} rotation={[rx, 0, side * rz]}>
+    <group ref={joint} position={[side * (torsoW / 2 + 0.025), 0.385, 0]} rotation={[rx, 0, side * rz]}>
       <Cy p={[0, -0.075, 0]} r={0.032} h={0.15} c={sleeve} />
       <Sp p={[0, -0.16, 0]} r={0.037} c={hand} />
       {extra}
       {item && <group position={[0, -0.16, 0]}>{item}</group>}
+      {side > 0 && rig?.hand && <group position={[0, -0.16, 0]}>{rig.hand}</group>}
+    </group>
+  );
+}
+
+function Leg({ side, spread, bottom, shoes }) {
+  const joint = useJoint(side < 0 ? 'legL' : 'legR');
+  // Pivot at the hip, so a game can swing the leg.
+  return (
+    <group ref={joint} position={[side * spread, 0.19, 0]}>
+      <Cy p={[0, -0.075, 0]} r={0.042} h={0.15} c={bottom} />
+      <Bx p={[0, -0.17, 0.015]} s={[0.085, 0.04, 0.125]} c={shoes} />
+    </group>
+  );
+}
+
+function Head({ children }) {
+  const joint = useJoint('head');
+  return (
+    <group ref={joint} position={[0, 0.52, 0]}>
+      {children}
     </group>
   );
 }
@@ -107,23 +149,20 @@ function Chibi({
   return (
     <group>
       {[-1, 1].map((s) => (
-        <group key={s}>
-          <Cy p={[s * legSpread, 0.115, 0]} r={0.042} h={0.15} c={bottom} />
-          <Bx p={[s * legSpread, 0.02, 0.015]} s={[0.085, 0.04, 0.125]} c={shoes} />
-        </group>
+        <Leg key={s} side={s} spread={legSpread} bottom={bottom} shoes={shoes} />
       ))}
       <Bx p={[0, 0.215, 0]} s={[torsoW, 0.07, torsoD]} c={bottom} />
       <Bx p={[0, 0.32, 0]} s={[torsoW, 0.15, torsoD]} c={top} {...topMat} />
       <Arm side={-1} pose={left} sleeve={sleeve ?? top} hand={hand ?? skin} torsoW={torsoW} item={leftItem} extra={armExtra} />
       <Arm side={1} pose={right} sleeve={sleeve ?? top} hand={hand ?? skin} torsoW={torsoW} item={rightItem} extra={armExtra} />
       <Cy p={[0, 0.41, 0]} r={0.035} h={0.04} c={skin} />
-      <group position={[0, 0.52, 0]}>
+      <Head>
         <Sp r={0.13} c={skin} />
         {[-1, 1].map((s) => (
           <Sp key={s} p={[s * 0.05, 0.005, 0.118]} r={0.017} c={eyes} />
         ))}
         {head}
-      </group>
+      </Head>
       {body}
       {children}
     </group>
@@ -849,11 +888,11 @@ const FIGURES = {
  * are painted in that colour too. `fallback` is what players without a pick get
  * (see resolveVariant); without one they get a stable character from their id.
  */
-export function Figure({ variant, playerId, color, base = true, fallback = null }) {
+export function Figure({ variant, playerId, color, base = true, fallback = null, rig = null, hand = null }) {
   const id = variant === 'classic' ? 'classic' : resolveVariant(variant, playerId, fallback);
   const Model = FIGURES[id];
   if (!Model) return null;
-  return (
+  const figure = (
     <group>
       {base && (
         <mesh position={[0, 0.03, 0]} castShadow>
@@ -866,6 +905,8 @@ export function Figure({ variant, playerId, color, base = true, fallback = null 
       </group>
     </group>
   );
+  if (!rig) return figure;
+  return <RigContext.Provider value={{ joints: rig, hand }}>{figure}</RigContext.Provider>;
 }
 
 function Turntable({ children }) {

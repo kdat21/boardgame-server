@@ -22,4 +22,11 @@ export const games = [
     players: '2–4 người',
     load: () => import('@games/co-ca-ngua-client'),
   },
+  {
+    id: 'vo-dai',
+    name: 'Võ Đài Hỗn Chiến',
+    tagline: 'Đấm, đá, hất văng đối thủ khỏi võ đài · cần bàn phím',
+    players: '2–4 người',
+    load: () => import('@games/vo-dai-client'),
+  },
 ];

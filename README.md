@@ -21,6 +21,9 @@ games/
   co-ca-ngua/
     engine/        board geometry, rules, scoring, bots, turn flow (+ test/sim.js)
     client/        2D (SVG) and 3D boards, dice, players, rules settings, results
+  vo-dai/
+    engine/        real-time fight simulation (60 Hz), styles, moves, stages, items, bots (+ test/sim.js)
+    client/        3D arena, keyboard input, prediction/interpolation, overlays
 ```
 
 ## Run
@@ -90,11 +93,19 @@ All state is in memory: restarting the server ends every game in progress.
 With one game registered, `/` opens it directly; from two games on, `/` shows a
 picker.
 
-Every game offers a 3D tabletop and a 2D layout. Put `ViewToggle` from
+Board games offer a 3D tabletop and a 2D layout (Võ Đài, a real-time fighter, is 3D only). Put `ViewToggle` from
 `@boardgames/ui` in the game's top bar, branch on `useIs3d()`, and use
 `CameraRig` from `@boardgames/ui/three` inside the game's `<Canvas>` so every
 table moves the same way (orbit, pan, zoom, reset). Lazy-load the 3D view so
 three.js is only fetched when it is shown.
+
+Characters: `characterSelect()` from `@boardgames/ui` gives a lobby the shared
+character list, a default and a live preview (`<Lobby {...characterSelect({ defaultId })} gameId="…" />`);
+draw a player's pick with `<Figure>` from `@boardgames/ui/three`.
+
+Real-time games run their own fixed-step loop in the engine and send snapshots with
+`broadcast(event, data, { volatile: true })`, so a slow client skips stale ones;
+see `games/vo-dai` for inputs, snapshots, prediction and interpolation.
 
 Games with secret information (hands, peeks) must not broadcast their state:
 use `sendTo(playerId, …)` and return a per-player view from `getState(playerId)`,
@@ -106,6 +117,7 @@ as `games/phao-tet` does. Shared look and components come from `@boardgames/ui`.
 |---|---|---|
 | Cờ Tỷ Phú | 2–4 | Property board game, 2D and 3D board |
 | Pháo Tết | 2–8 | Card game: draw until someone hits a firecracker. The host picks the deck in the waiting room (presets or card by card); counts adjust to the number of players |
+| Võ Đài Hỗn Chiến | 2–6 | Real-time platform fighter, keyboard only (phones and tablets get a "needs a keyboard" screen). Knock opponents off the stage; stock or timed matches, 6 fighting styles, 3 stages, items, bots |
 | Cờ Cá Ngựa | 2–4 | Race four horses round a 56-square track and up a 6-step home column, kicking opponents back to their stables. The host sets the house rules and can add bots in the waiting room |
 
 Pháo Tết house rule: if revivals or Pháo Song Sinh leave fewer firecrackers in
@@ -134,3 +146,47 @@ Cờ Cá Ngựa rules (defaults first; the host can change each one):
   track points (the sum of the squares their horses on the track have covered).
   The results table shows both for everyone, in every game.
 - Turns go counter-clockwise, the way the horses run. Two players sit opposite each other.
+
+Võ Đài Hỗn Chiến (an original fighter in the style of classic Flash-era platform brawlers):
+
+- **Controls**: A D move, W or Space jump (twice in the air), S fast fall / drop
+  through a ledge, J attack (with a direction: strong attack; in the air: aerials),
+  K special, W + K ultimate, L or Shift shield (+ direction: roll), shield + attack
+  grab (then a direction throws, attack knees; the victim mashes to slip out).
+  Arrow keys + Z / X / C work too.
+- **Ledges**: falling past a corner of the stage catches the ledge (one fighter per
+  ledge), which gives back a jump and the ultimate. From there: toward the stage climbs,
+  attack climbs with a kick, jump leaps, shield rolls in, away or down lets go.
+- **Animation**: the lobby figures are rigged (head, arms, legs; `rig` on `<Figure>`), so
+  fighters run, punch, kick, hang, throw and flail; the horse and plain pawn, which have no
+  limbs, lean and squash instead.
+- **Damage**: every hit adds %. The more % a fighter has, the further hits launch
+  them; leaving the screen costs a life (stock mode) or a point (timed mode: KOs
+  minus falls). A shield blocks hits but wears down and breaks if overused.
+- **Styles** (the lobby figure is only cosmetic), each with its special (K) and
+  ultimate (W + K):
+  - Võ sĩ: balanced; lunge punch · *Long Quyền Thăng Thiên*, a rising spin that hits
+    both sides several times, then launches, and swats away orbs.
+  - Lốc xoáy: fast, three jumps; dash · *Vũ Điệu Lốc Xoáy*, a steerable whirlwind that
+    pulls fighters in, then flings them out.
+  - Lực sĩ: heavy; ground slam · *Thiên Thạch Giáng Thế*, a leap with super armour that
+    crashes down with a shockwave if there is ground below (over the void it is just a leap).
+  - Pháp sư: ranged; energy orb · *Lôi Thần Giáng*, lightning bolts that strike ahead and stun.
+  - Kiếm khách: longest reach; *Thế Thủ*, a counter stance that cuts back at melee hits and
+    reflects orbs · *Nhất Kiếm Đoạn Không*, an untouchable dash-slash (diagonally up in the air):
+    everyone on the line freezes, then the cut lands.
+  - Pháo thủ: controls space; *Đặt Pháo* plants a firecracker (two at most; opponents see them
+    dimmed) that pops whoever comes near · *Pháo Hoa Giao Thừa*, a rocket ride up and a fan of
+    firework shells bursting below.
+  Every style card in the waiting room explains its K and W + K. Balance is checked in
+  `npm test`: a 1-vs-1 bot round-robin between all six styles must keep every win rate at 33–67%.
+- **Ultimates and the Nộ meter**: an ultimate works once per jump and has a 6-second
+  cooldown, except off the stage, where it is the way back and always works. The Nộ
+  bar under each damage % fills slowly by itself and faster when dealing or taking
+  damage (about 80 s in a busy fight); when full, W + K fires the super version —
+  bigger, stronger — and empties it.
+- **Stages**: Vịnh Hạ Long, Phố cổ Hội An, Ruộng bậc thang. **Items** (optional):
+  bánh chưng heals 40%, rượu sâm adds 35% power for 8 seconds.
+- **Network**: the server simulates at 60 Hz and sends snapshots 30 times a
+  second; each client predicts its own fighter and draws the others slightly in
+  the past, interpolated. A disconnected fighter is played by a bot until they return.
