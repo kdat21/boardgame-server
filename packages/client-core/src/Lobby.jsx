@@ -168,7 +168,10 @@ function WaitingRoom({ players, hostId, minPlayers, maxPlayers, onStart, onLeave
  * @param colors           [{ id, hex }] token colours to choose from
  * @param players, hostId  the room's roster once joined (from the game's state)
  * @param variants         optional [{ id, name }] figures to choose from; omit if the game has no visible characters
+ * @param defaultVariant   optional figure a new player starts on (default: the first of `variants`)
  * @param renderPreview    optional ({ variant, color }) => node, a live preview of the chosen figure
+ *                         (`characterSelect()` from @boardgames/ui supplies variants, defaultVariant and renderPreview)
+ * @param gameId           optional; remembers the figure picked in this game separately from other games
  * @param onJoin           ({ url, roomId, name, color, variant }) => void
  * @param onPractice       optional ({ name, color, variant, bots }) => void; omit to hide solo play
  * @param onStart          host pressed start
@@ -179,7 +182,9 @@ export default function Lobby({
   tagline,
   colors,
   variants = null,
+  defaultVariant = null,
   renderPreview = null,
+  gameId = null,
   players = [],
   hostId = null,
   minPlayers = 2,
@@ -197,7 +202,13 @@ export default function Lobby({
 
   const [name, setName] = useState(saved.name ?? '');
   const [color, setColor] = useState(colors.some((c) => c.hex === saved.color) ? saved.color : colors[0].hex);
-  const [variant, setVariant] = useState(variants?.some((v) => v.id === saved.variant) ? saved.variant : variants?.[0]?.id);
+  const [variant, setVariant] = useState(() => {
+    const offered = (id) => variants?.some((v) => v.id === id);
+    // A game with its own id remembers its own pick; otherwise the pick shared by older games.
+    const remembered = gameId ? saved.variants?.[gameId] : saved.variant;
+    if (offered(remembered)) return remembered;
+    return offered(defaultVariant) ? defaultVariant : variants?.[0]?.id;
+  });
   const [url, setUrl] = useState(saved.url ?? defaultServerUrl);
   const [roomId, setRoomId] = useState(saved.roomId ?? '');
   const [bots, setBots] = useState(2);
@@ -208,7 +219,9 @@ export default function Lobby({
 
   const remember = () => {
     try {
-      localStorage.setItem('boardgames:lobby', JSON.stringify({ ...saved, name, color, variant, url, roomId }));
+      const picks = gameId ? { variants: { ...saved.variants, [gameId]: variant } } : { variant };
+      Object.assign(saved, { name, color, url, roomId }, picks);
+      localStorage.setItem('boardgames:lobby', JSON.stringify(saved));
     } catch {
       /* storage unavailable — nothing to remember */
     }
@@ -228,8 +241,9 @@ export default function Lobby({
   };
 
   return (
-    <div className="flex h-full items-center justify-center overflow-y-auto p-6">
-      <div className={`w-full ${inRoom && settings ? 'max-w-4xl' : 'max-w-md'}`}>
+    <div className="flex h-full justify-center overflow-y-auto p-6">
+      {/* my-auto (not items-center) keeps a tall waiting room scrollable from its top */}
+      <div className={`my-auto w-full ${inRoom && settings ? 'max-w-4xl' : 'max-w-md'}`}>
         <div className="mb-6 text-center">
           <Star size={44} className="mx-auto fill-brass text-brass" />
           <h1 className="mt-2 font-display text-4xl font-bold tracking-tight">{title}</h1>

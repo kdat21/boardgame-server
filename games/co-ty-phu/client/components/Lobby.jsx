@@ -1,12 +1,11 @@
-import { Suspense, lazy } from 'react';
 import { Lobby as SharedLobby } from '@boardgames/client-core';
-import { CHARACTERS } from '@boardgames/ui';
+import { characterSelect } from '@boardgames/ui';
 import { LABELS, PLAYER_COLORS } from '@games/co-ty-phu-engine';
 import { useGameStore } from '../store/gameStore';
 import { actions } from '../services/socket';
 
-// three.js is only downloaded once the lobby actually shows a preview.
-const CharacterPreview = lazy(() => import('@boardgames/ui/three').then((m) => ({ default: m.CharacterPreview })));
+// Characters only (no board pieces); new players start on the first one.
+const characters = characterSelect();
 
 /** The shared lobby, filled in with this game's name, colours and roster. */
 export default function Lobby() {
@@ -17,12 +16,7 @@ export default function Lobby() {
       title={LABELS.gameName}
       tagline={LABELS.tagline}
       colors={PLAYER_COLORS}
-      variants={CHARACTERS}
-      renderPreview={(props) => (
-        <Suspense fallback={<div className="h-full" />}>
-          <CharacterPreview {...props} />
-        </Suspense>
-      )}
+      {...characters}
       players={players}
       hostId={hostId}
       minPlayers={2}

@@ -20,10 +20,11 @@
 //     },
 //   };
 
+import coCaNgua from './coCaNgua.js';
 import coTyPhu from './coTyPhu.js';
 import phaoTet from './phaoTet.js';
 
-const games = new Map([coTyPhu, phaoTet].map((game) => [game.id, game]));
+const games = new Map([coTyPhu, phaoTet, coCaNgua].map((game) => [game.id, game]));
 
 export const getGame = (id) => games.get(id);
 export const listGames = () => [...games.values()].map(({ id, name, maxPlayers }) => ({ id, name, maxPlayers }));

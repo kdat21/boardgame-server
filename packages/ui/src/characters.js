@@ -1,6 +1,11 @@
 // The figures players can pick in the lobby. Stylised toy-style stand-ins, not likenesses:
 // each is recognisable by its outfit, colours and signature prop. The ids are stored on the
 // player and sent over the wire, so they must stay stable. Models live in ./three/Figures.jsx.
+//
+// Two kinds:
+//   person  a character figure, offered in every game's character select
+//   piece   a board-game piece (e.g. the horse), painted in the player's colour; offered
+//           only by games that ask for it (see characterChoices / characterSelect)
 
 export const CHARACTERS = [
   // { id: "classic", name: "Quân cờ" },
@@ -25,17 +30,34 @@ export const CHARACTERS = [
   { id: "spiderman", name: "Spider-Man" },
 ];
 
-const FIGURES = CHARACTERS.filter((c) => c.id !== "classic");
-export const isCharacter = (id) => CHARACTERS.some((c) => c.id === id);
+/** Board-game pieces a game can offer alongside the characters. */
+export const PIECES = [{ id: "horse", name: "Ngựa", tag: "Quân cờ", kind: "piece" }];
+
+const ALL = [...CHARACTERS, ...PIECES];
+export const isCharacter = (id) => ALL.some((c) => c.id === id);
+export const isPiece = (id) => PIECES.some((c) => c.id === id);
 
 /**
- * The figure to draw for a player. Players who did not pick one (bots, older clients) get a
- * stable pick derived from their id, so everyone sees the same figure for them.
+ * The list a game's lobby offers: every character, plus the pieces it names,
+ * with `defaultId` first. A piece given as `defaultId` is included automatically.
  */
-export function resolveVariant(variant, playerId = "") {
+export function characterChoices({ defaultId = CHARACTERS[0].id, pieces = [] } = {}) {
+  const wanted = new Set([...pieces, defaultId]);
+  const list = [...PIECES.filter((p) => wanted.has(p.id)), ...CHARACTERS];
+  const first = list.find((c) => c.id === defaultId);
+  return first ? [first, ...list.filter((c) => c !== first)] : list;
+}
+
+/**
+ * The figure to draw for a player. Players who did not pick one (bots, older clients) get
+ * `fallback` when the game gives one; otherwise a stable pick derived from their id, so
+ * everyone sees the same figure for them.
+ */
+export function resolveVariant(variant, playerId = "", fallback = null) {
   if (isCharacter(variant)) return variant;
+  if (fallback) return fallback;
   let hash = 0;
   for (const ch of String(playerId))
     hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  return FIGURES[hash % FIGURES.length].id;
+  return CHARACTERS[hash % CHARACTERS.length].id;
 }

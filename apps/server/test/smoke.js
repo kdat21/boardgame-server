@@ -189,6 +189,64 @@ try {
   check(Boolean(h.over?.winnerId), `Pháo Tết runs to the end (${h.view?.players.find((p) => p.id === h.over?.winnerId)?.name} wins)`);
   check([h, k, l].every((p) => !p.leaks.length), 'no view ever carried another hand or the deck');
   [h, k, l].forEach((p) => p.socket.disconnect());
+
+  console.log('Cờ Cá Ngựa');
+  /** A Cờ Cá Ngựa player that rolls and takes the first legal move whenever it is its turn. */
+  function ngua(name, roomId, clientId = `ccn-${name}`) {
+    const socket = io(URL, { transports: ['websocket'], forceNew: true });
+    const me = { name, socket, id: null, state: null, error: null, over: null, moved: 0 };
+    socket.on('connect', () => socket.emit('JOIN_ROOM', { roomId, name, clientId, game: 'co-ca-ngua' }));
+    socket.on('JOIN_ROOM', (p) => { me.id = p.playerId; me.state = p.state; });
+    socket.on('ERROR', (p) => { me.error = p; });
+    socket.on('GAME_OVER', (p) => { me.over = p; });
+    socket.on('MOVED', () => me.moved++);
+    socket.on('GAME_STATE', (s) => {
+      me.state = s;
+      if (s.phase !== 'playing' || s.currentId !== me.id) return;
+      if (s.turn.stage === 'roll') socket.emit('ROLL');
+      else if (s.turn.stage === 'move') {
+        const m = s.turn.legal[0];
+        socket.emit('MOVE', { horse: m.horse, dir: m.dir, value: m.value });
+      }
+    });
+    return me;
+  }
+  const x = ngua('Xuân', 'ngua1');
+  await until(() => x.id);
+  const y = ngua('Yến', 'NGUA1');
+  await until(() => y.id && x.state?.players.length === 2);
+  check(x.state?.players.length === 2 && x.state.hostId === x.id, 'two players share a Cờ Cá Ngựa room');
+  y.socket.emit('CONFIGURE', { mode: 'timed' });
+  await sleep(150);
+  check(x.state.rules.mode === 'normal', 'only the host can change the rules');
+  x.socket.emit('CONFIGURE', { mode: 'timed', minutes: 5, reverse: 'capture', dice: 2, bogus: 1, exit: 'x' });
+  x.socket.emit('ADD_BOT');
+  await until(() => y.state.rules.mode === 'timed' && y.state.players.length === 3);
+  check(y.state.rules.minutes === 5 && y.state.rules.dice === 2 && y.state.rules.exit === '6' && !('bogus' in y.state.rules), 'rules are set by the host and sanitised');
+  check(y.state.players.some((p) => p.isBot), 'the host can add a bot');
+
+  x.socket.emit('START_GAME');
+  await until(() => x.state.phase === 'playing');
+  check(x.state.clock?.endsAt > 0 && new Set(x.state.players.map((p) => p.seat)).size === 3, 'game starts with seats and a clock');
+  await until(() => x.moved > 5, 15000);
+  x.socket.emit('MOVE', { horse: 99 });
+  y.socket.emit('ROLL', 'junk');
+  check((await fetch(`${URL}/health`)).ok && x.moved > 5, 'horses move; bad moves are ignored');
+
+  const yId = y.id;
+  y.socket.disconnect();
+  await until(() => x.state.players.find((p) => p.id === yId)?.connected === false);
+  const movedBefore = x.moved;
+  await until(() => x.moved > movedBefore + 4, 15000);
+  check(x.moved > movedBefore + 4, 'the game keeps going while a player is away');
+  const y2 = ngua('Yến', 'ngua1');
+  await until(() => y2.id);
+  check(y2.id === yId && y2.state?.phase !== 'waiting', 'a returning player gets their seat back');
+
+  await until(() => x.over, 60000);
+  check(x.over?.reason === 'time' || x.over?.reason === 'finished', `timed game ends (${x.over?.reason})`);
+  check(x.over?.ranking?.length === 3 && x.over.ranking.every((r) => Number.isFinite(r.home) && Number.isFinite(r.track)), 'final ranking scores every player');
+  [x, y2].forEach((p) => p.socket.disconnect());
 } finally {
   server.kill();
 }

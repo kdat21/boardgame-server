@@ -3,6 +3,7 @@
 // Feet at y = 0, about 0.7 tall. Held props extend along the arm's local -y axis.
 import { useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
 import { resolveVariant } from '../characters.js';
 
 // --- primitives --------------------------------------------------------------------
@@ -761,6 +762,64 @@ function Spiderman() {
   );
 }
 
+// --- board-game pieces (painted in the player's colour) ---------------------------------
+let horseGeo = null;
+/** A stylised horse head on a turned pedestal; shared geometry, built on first use. */
+function horseGeometry() {
+  if (horseGeo) return horseGeo;
+  const shape = new THREE.Shape();
+  shape.moveTo(-2.2, -3.2);
+  shape.bezierCurveTo(-2.4, -1.2, -1.6, 0.2, -0.6, 1.1);
+  shape.bezierCurveTo(-1.6, 0.9, -2.7, 0.6, -3.3, 1.2);
+  shape.bezierCurveTo(-3.9, 1.8, -3.2, 2.7, -2.2, 3.3);
+  shape.bezierCurveTo(-1.2, 4, -0.4, 4.9, 0.6, 5.1);
+  shape.lineTo(0.8, 6);
+  shape.lineTo(1.7, 4.9);
+  shape.bezierCurveTo(3.2, 4.4, 3.9, 2.6, 3.6, 0.4);
+  shape.bezierCurveTo(3.4, -1.2, 2.6, -2, 2.6, -3.2);
+  shape.closePath();
+  const head = new THREE.ExtrudeGeometry(shape, { depth: 1.6, bevelEnabled: true, bevelThickness: 0.45, bevelSize: 0.35, bevelSegments: 3, curveSegments: 10 });
+  head.translate(0, 3.2, -0.8);
+  head.scale(0.05, 0.05, 0.05);
+  head.rotateY(Math.PI / 2); // the nose (−x in the drawing) faces front (+z), like every figure
+  const pedestal = new THREE.LatheGeometry(
+    [[0, 0], [0.15, 0], [0.155, 0.03], [0.12, 0.06], [0.09, 0.1], [0.085, 0.13], [0, 0.13]].map(([x, y]) => new THREE.Vector2(x, y)),
+    24,
+  );
+  horseGeo = { head, pedestal };
+  return horseGeo;
+}
+
+function Horse({ color = '#c8a165' }) {
+  const g = horseGeometry();
+  return (
+    <group>
+      <mesh geometry={g.pedestal} castShadow>
+        <meshStandardMaterial color={color} roughness={0.35} metalness={0.1} />
+      </mesh>
+      <mesh geometry={g.head} position={[0, 0.12, 0]} castShadow>
+        <meshStandardMaterial color={color} roughness={0.35} metalness={0.1} />
+      </mesh>
+    </group>
+  );
+}
+
+/** The plain pawn: a cone with a ball on top. */
+function Classic({ color = '#c8a165' }) {
+  return (
+    <group>
+      <mesh position={[0, 0.17, 0]} castShadow>
+        <coneGeometry args={[0.12, 0.34, 16]} />
+        <meshStandardMaterial color={color} />
+      </mesh>
+      <mesh position={[0, 0.38, 0]} castShadow>
+        <sphereGeometry args={[0.1, 16, 12]} />
+        <meshStandardMaterial color={color} roughness={0.35} />
+      </mesh>
+    </group>
+  );
+}
+
 const FIGURES = {
   messi: Messi,
   ronaldo: Ronaldo,
@@ -781,11 +840,17 @@ const FIGURES = {
   jensen: Jensen,
   kratos: Kratos,
   spiderman: Spiderman,
+  horse: Horse,
+  classic: Classic,
 };
 
-/** A figure standing on a disc in the player's colour. Draws nothing for 'classic' or unknown ids. */
-export function Figure({ variant, playerId, color, base = true }) {
-  const id = variant === 'classic' ? 'classic' : resolveVariant(variant, playerId);
+/**
+ * A figure standing on a disc in the player's colour. Pieces (the horse, the classic pawn)
+ * are painted in that colour too. `fallback` is what players without a pick get
+ * (see resolveVariant); without one they get a stable character from their id.
+ */
+export function Figure({ variant, playerId, color, base = true, fallback = null }) {
+  const id = variant === 'classic' ? 'classic' : resolveVariant(variant, playerId, fallback);
   const Model = FIGURES[id];
   if (!Model) return null;
   return (
@@ -797,7 +862,7 @@ export function Figure({ variant, playerId, color, base = true }) {
         </mesh>
       )}
       <group position={[0, base ? 0.06 : 0, 0]}>
-        <Model />
+        <Model color={color} />
       </group>
     </group>
   );
@@ -825,24 +890,7 @@ export function CharacterPreview({ variant, color, className = 'h-full w-full' }
         <directionalLight position={[2, 4, 3]} intensity={2} />
         <group>
           <Turntable>
-            {variant === 'classic' ? (
-              <group>
-                <mesh position={[0, 0.03, 0]}>
-                  <cylinderGeometry args={[0.15, 0.17, 0.06, 16]} />
-                  <meshStandardMaterial color={color} />
-                </mesh>
-                <mesh position={[0, 0.21, 0]}>
-                  <coneGeometry args={[0.12, 0.34, 16]} />
-                  <meshStandardMaterial color={color} />
-                </mesh>
-                <mesh position={[0, 0.42, 0]}>
-                  <sphereGeometry args={[0.1, 16, 12]} />
-                  <meshStandardMaterial color={color} roughness={0.35} />
-                </mesh>
-              </group>
-            ) : (
-              <Figure variant={variant} color={color} />
-            )}
+            <Figure variant={variant} color={color} />
           </Turntable>
         </group>
       </Canvas>

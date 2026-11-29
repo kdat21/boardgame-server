@@ -15,4 +15,11 @@ export const games = [
     players: '2–8 người',
     load: () => import('@games/phao-tet-client'),
   },
+  {
+    id: 'co-ca-ngua',
+    name: 'Cờ Cá Ngựa',
+    tagline: 'Đua ngựa về chuồng, đá ngựa đối thủ',
+    players: '2–4 người',
+    load: () => import('@games/co-ca-ngua-client'),
+  },
 ];

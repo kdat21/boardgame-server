@@ -18,6 +18,9 @@ games/
   phao-tet/
     engine/        card catalogue, deck presets, rules, bots (+ test/sim.js)
     client/        card table, hand, dialogs, deck settings
+  co-ca-ngua/
+    engine/        board geometry, rules, scoring, bots, turn flow (+ test/sim.js)
+    client/        2D (SVG) and 3D boards, dice, players, rules settings, results
 ```
 
 ## Run
@@ -35,8 +38,9 @@ Development: `npm run dev:server` and `npm run dev` in two terminals. The dev
 lobby points at port 3001 on the same host.
 
 `npm test` plays hundreds of bot-only Pháo Tết games checking the rules never lose,
-duplicate or leak a card, then boots a throwaway server and plays both games over
-real sockets.
+duplicate or leak a card, then plays a few thousand bot-only Cờ Cá Ngựa games
+across every combination of house rules, then boots a throwaway server and plays
+all three games over real sockets.
 
 ## Server settings (environment variables)
 
@@ -102,7 +106,31 @@ as `games/phao-tet` does. Shared look and components come from `@boardgames/ui`.
 |---|---|---|
 | Cờ Tỷ Phú | 2–4 | Property board game, 2D and 3D board |
 | Pháo Tết | 2–8 | Card game: draw until someone hits a firecracker. The host picks the deck in the waiting room (presets or card by card); counts adjust to the number of players |
+| Cờ Cá Ngựa | 2–4 | Race four horses round a 56-square track and up a 6-step home column, kicking opponents back to their stables. The host sets the house rules and can add bots in the waiting room |
 
 Pháo Tết house rule: if revivals or Pháo Song Sinh leave fewer firecrackers in
 the deck than living players minus one, new ones are shuffled in, so every game
 can end.
+
+Cờ Cá Ngựa rules (defaults first; the host can change each one):
+
+- **Leaving the stable** needs a 6 (or 1 or 6).
+- **No jumping**: a horse may not pass over any other horse, on the track or in
+  the home column (or jumping allowed).
+- **Capture**: landing exactly on an opponent sends it back to its stable. A horse
+  coming out also kicks an opponent sitting on its start square (or that square
+  blocks it).
+- **Home column, exact**: from its gate a horse rolls *n* to reach step *n*; after
+  that, reaching step *k* needs exactly *k* (or free climb: move up by the roll).
+- **Dice**: one die, an extra roll on a 6. With two dice each die is its own move,
+  a double rolls again, and a double 6 brings two horses out (they may share the
+  start square). At most three extra rolls in a row.
+- **Going back** (off by default): a horse on the track may move backwards by the
+  roll, never behind its own start square — either only to kick a horse behind
+  it, or freely.
+- **Winning**: all four horses on home steps 3–6. In a **timed** game (5–30
+  minutes) the game also ends when the clock runs out, and players are ranked by
+  points: home points (the sum of their horses' home step numbers) first, then
+  track points (the sum of the squares their horses on the track have covered).
+  The results table shows both for everyone, in every game.
+- Turns go counter-clockwise, the way the horses run. Two players sit opposite each other.
