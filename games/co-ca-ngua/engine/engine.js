@@ -30,6 +30,7 @@ import {
   earnsExtraTurn,
   hasWon,
   legalMoves,
+  rollDie,
   sanitizeRules,
 } from './rules.js';
 import { rankPlayers } from './scoring.js';
@@ -75,6 +76,7 @@ export class CoCaNguaEngine {
       turn: null, // { stage, dice: [{ value, used }], legal, streak, deadline }
       clock: null, // { endsAt } in a timed game
       rolls: 0,
+      sixMisses: {}, // { [playerId]: rolls in a row without a 6 } — raises the next roll's chance of a 6
       winnerId: null,
       reason: null,
       ranking: null,
@@ -205,6 +207,7 @@ export class CoCaNguaEngine {
     s.players.forEach((p, i) => {
       p.seat = seats[i];
       s.horses[p.id] = Array(HORSES).fill(STABLE);
+      s.sixMisses[p.id] = 0;
     });
     s.phase = 'playing';
     s.currentId = s.players[0].id;
@@ -239,7 +242,9 @@ export class CoCaNguaEngine {
   roll(playerId) {
     const s = this.s;
     if (s.phase !== 'playing' || playerId !== s.currentId || s.turn.stage !== 'roll') return;
-    const values = Array.from({ length: s.rules.dice }, () => 1 + Math.floor(this.random() * 6));
+    const misses = s.sixMisses[playerId] ?? 0;
+    const values = Array.from({ length: s.rules.dice }, () => rollDie(this.random, misses));
+    s.sixMisses[playerId] = values.includes(6) ? 0 : misses + 1;
     s.rolls++;
     s.turn.dice = values.map((value) => ({ value, used: false }));
     s.turn.stage = 'rolling';

@@ -1,0 +1,15 @@
+# Render Blueprint: one free web service runs the Socket.IO game server and serves the built web app.
+# Rooms live in memory, so keep exactly one instance.
+services:
+  - type: web
+    name: boardgames
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npx -y pnpm@12.16.1 install --frozen-lockfile && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "24"

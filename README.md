@@ -45,6 +45,18 @@ duplicate or leak a card, then plays a few thousand bot-only Cờ Cá Ngựa gam
 across every combination of house rules, then boots a throwaway server and plays
 all three games over real sockets.
 
+## Deploy (Render)
+
+`render.yaml` describes one free web service in Singapore that builds the web
+app and runs the server, so players use a single address. In Render choose
+**New → Blueprint**, pick this repository, and apply. Every push to `main`
+redeploys.
+
+- Install uses pnpm (`pnpm-lock.yaml`); `package-lock.json` is not used.
+- Rooms live in memory: keep one instance, and a redeploy ends running games.
+- Free services sleep after 15 minutes without traffic; the first visit after
+  that waits about a minute while it wakes.
+
 ## Server settings (environment variables)
 
 | Variable | Default | Meaning |

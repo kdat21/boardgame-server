@@ -53,6 +53,24 @@ export const MAX_EXTRA_TURNS = 3;
 
 export const exitValues = (rules) => (rules.exit === '1-6' ? [1, 6] : [6]);
 
+/**
+ * Pity dice: every roll without a 6 raises the player's chance of a 6 on the next roll,
+ * and rolling a 6 resets it. `misses` is how many rolls in a row the player went without one.
+ */
+export const SIX_BASE = 1 / 6;
+export const SIX_STEP = 0.05; // +5 points per roll without a 6
+export const SIX_MAX = 0.6;
+
+export const sixChance = (misses) => Math.min(SIX_MAX, SIX_BASE + Math.max(0, misses) * SIX_STEP);
+
+/** One die face, 1–6. A 6 comes up with `sixChance(misses)`; the other faces share the rest evenly. */
+export function rollDie(random, misses) {
+  const p = sixChance(misses);
+  const r = random();
+  if (r < p) return 6;
+  return 1 + Math.min(4, Math.floor(((r - p) / (1 - p)) * 5));
+}
+
 /** True when this roll gives another roll: a 6 with one die, a double with two. */
 export function earnsExtraTurn(rules, dice) {
   if (rules.dice === 2) return dice.length === 2 && dice[0] === dice[1];
